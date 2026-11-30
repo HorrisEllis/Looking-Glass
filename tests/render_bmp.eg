@@ -1,0 +1,12 @@
+// tests/render_bmp.eg — render both scenes and write the frames as .bmp: render_bmp <outdir>
+use "../lg/core/fb.eg" as fb
+use "../lg/core/bmp.eg" as bmp
+use "../lg/core/render.eg" as rn
+use "../scenes/rect.eg" as rect_scene
+use "../scenes/panel.eg" as panel_scene
+let out = args()[0]
+rn.render(rect_scene.scene, {})
+write_bytes(out + "/rect.bmp", bmp.encode())
+rn.render(panel_scene.scene, {})
+write_bytes(out + "/panel.bmp", bmp.encode())
+print("frames written")

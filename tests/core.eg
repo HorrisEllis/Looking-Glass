@@ -16,7 +16,7 @@ use "../scenes/panel.eg" as panel_scene
 
 var passed = 0
 
-fn expect(name, got, want) {
+fn check_eq(name, got, want) {
   if got != want { raise("FAILED {name}: got {repr(got)}, wanted {repr(want)}") }
   passed += 1
 }
@@ -40,67 +40,67 @@ fn checksum() {
 }
 
 // ── the language assumption everything integer rests on ──────────────────────
-expect("idiv floors toward minus infinity", idiv(-7, 2), -4)
+check_eq("idiv floors toward minus infinity", idiv(-7, 2), -4)
 
 // ── mem ──────────────────────────────────────────────────────────────────────
 for n in [0, 1, 2, 5, 8, 13, 100] {
   let l = mem.filled(n, 7)
-  expect("mem.filled length {n}", len(l), n)
+  check_eq("mem.filled length {n}", len(l), n)
   var all = true
   for v in l { if v != 7 { all = false } }
-  expect("mem.filled contents {n}", all, true)
+  check_eq("mem.filled contents {n}", all, true)
 }
 
 // ── geom ─────────────────────────────────────────────────────────────────────
 for n in [0, 1, 2, 3, 4, 15, 16, 17, 999999, 1000000] {
   let r = geo.isqrt(n)
-  expect("isqrt({n}) squares below", r * r <= n, true)
-  expect("isqrt({n}) next square above", (r + 1) * (r + 1) > n, true)
+  check_eq("isqrt({n}) squares below", r * r <= n, true)
+  check_eq("isqrt({n}) next square above", (r + 1) * (r + 1) > n, true)
 }
-expect("sd_round_box centre of a square box", geo.sd_round_box(0, 0, 0, 0, 160, 160, 0), -160)
-expect("sd_round_box on the edge", geo.sd_round_box(160, 0, 0, 0, 160, 160, 0), 0)
-expect("sd_round_box outside by 16", geo.sd_round_box(176, 0, 0, 0, 160, 160, 0), 16)
+check_eq("sd_round_box centre of a square box", geo.sd_round_box(0, 0, 0, 0, 160, 160, 0), -160)
+check_eq("sd_round_box on the edge", geo.sd_round_box(160, 0, 0, 0, 160, 160, 0), 0)
+check_eq("sd_round_box outside by 16", geo.sd_round_box(176, 0, 0, 0, 160, 160, 0), 16)
 
 // ── color ────────────────────────────────────────────────────────────────────
-expect("pack", col.pack(1, 2, 3), 0x010203)
-expect("blend half white over black", col.blend(0x000000, 0xFFFFFF, 128), 0x808080)
-expect("blend alpha 0 keeps dst", col.blend(0x123456, 0xFFFFFF, 0), 0x123456)
-expect("blend alpha 255 is src", col.blend(0x123456, 0xFFFFFF, 255), 0xFFFFFF)
-expect("mix ends", col.mix(0x000000, 0xFF0000, 0, 4), 0x000000)
-expect("mix end 2", col.mix(0x000000, 0xFF0000, 4, 4), 0xFF0000)
-expect("mix held past the end", col.mix(0x000000, 0xFF0000, 9, 4), 0xFF0000)
-expect("parse rgb", col.parse([1, 2, 3], "t").a, 255)
-expect("parse rgba", col.parse([1, 2, 3, 40], "t").a, 40)
+check_eq("pack", col.pack(1, 2, 3), 0x010203)
+check_eq("blend half white over black", col.blend(0x000000, 0xFFFFFF, 128), 0x808080)
+check_eq("blend alpha 0 keeps dst", col.blend(0x123456, 0xFFFFFF, 0), 0x123456)
+check_eq("blend alpha 255 is src", col.blend(0x123456, 0xFFFFFF, 255), 0xFFFFFF)
+check_eq("mix ends", col.mix(0x000000, 0xFF0000, 0, 4), 0x000000)
+check_eq("mix end 2", col.mix(0x000000, 0xFF0000, 4, 4), 0xFF0000)
+check_eq("mix held past the end", col.mix(0x000000, 0xFF0000, 9, 4), 0xFF0000)
+check_eq("parse rgb", col.parse([1, 2, 3], "t").a, 255)
+check_eq("parse rgba", col.parse([1, 2, 3, 40], "t").a, 40)
 
 // ── vars ─────────────────────────────────────────────────────────────────────
-expect("map_range", vr.eval({ map_range: { v: 50, from: [0, 100], to: [0, 60] } }, {}, "t"), 30)
-expect("map_range floors below zero", vr.eval({ map_range: { v: -1, from: [0, 100], to: [0, 60] } }, {}, "t"), -1)
-expect("clamp", vr.eval({ clamp: { v: 9, lo: 0, hi: 5 } }, {}, "t"), 5)
-expect("var", vr.eval({ var: "k" }, { k: 42 }, "t"), 42)
-expect("expression check, well formed", len(vr.check({ clamp: { v: 1, lo: 0, hi: 2 } }, "t")), 0)
-expect("expression check, missing field", vr.check({ clamp: { v: 1, lo: 0 } }, "t")[0], "t.clamp: missing \"hi\"")
+check_eq("map_range", vr.eval({ map_range: { v: 50, from: [0, 100], to: [0, 60] } }, {}, "t"), 30)
+check_eq("map_range floors below zero", vr.eval({ map_range: { v: -1, from: [0, 100], to: [0, 60] } }, {}, "t"), -1)
+check_eq("clamp", vr.eval({ clamp: { v: 9, lo: 0, hi: 5 } }, {}, "t"), 5)
+check_eq("var", vr.eval({ var: "k" }, { k: 42 }, "t"), 42)
+check_eq("expression check, well formed", len(vr.check({ clamp: { v: 1, lo: 0, hi: 2 } }, "t")), 0)
+check_eq("expression check, missing field", vr.check({ clamp: { v: 1, lo: 0 } }, "t")[0], "t.clamp: missing \"hi\"")
 
 // ── scene validation: hand-traced cases ──────────────────────────────────────
 let tiny = { lg: 1, size: { w: 4, h: 4 }, background: [0, 0, 0] }
 fn with_root(r) = { lg: 1, size: { w: 4, h: 4 }, background: [0, 0, 0], root: r }
 
-expect("the rect scene is valid", len(sc.validate(rect_scene.scene)), 0)
-expect("the panel scene is valid", len(sc.validate(panel_scene.scene)), 0)
+check_eq("the rect scene is valid", len(sc.validate(rect_scene.scene)), 0)
+check_eq("the panel scene is valid", len(sc.validate(panel_scene.scene)), 0)
 
 let no_id = sc.validate(with_root({ type: "group" }))
-expect("a missing id is refused: count", len(no_id), 1)
-expect("a missing id is refused: message", no_id[0], "root: missing \"id\"")
+check_eq("a missing id is refused: count", len(no_id), 1)
+check_eq("a missing id is refused: message", no_id[0], "root: missing \"id\"")
 
 let grp_op = sc.validate(with_root({ id: "root", type: "group", opacity: 10 }))
-expect("group opacity is refused: count", len(grp_op), 1)
-expect("group opacity is refused: message", grp_op[0], "root.opacity: a group does not paint and has no opacity; use a rect")
+check_eq("group opacity is refused: count", len(grp_op), 1)
+check_eq("group opacity is refused: message", grp_op[0], "root.opacity: a group does not paint and has no opacity; use a rect")
 
 let dup = sc.validate(with_root({ id: "r", type: "group", children: [
   { id: "a", type: "rect", x: 0, y: 0, w: 1, h: 1 }, { id: "a", type: "rect", x: 1, y: 0, w: 1, h: 1 } ] }))
-expect("a duplicate id is refused: count", len(dup), 1)
-expect("a duplicate id is refused: message", dup[0], "root: the id \"a\" is used more than once")
+check_eq("a duplicate id is refused: count", len(dup), 1)
+check_eq("a duplicate id is refused: message", dup[0], "root: the id \"a\" is used more than once")
 
-expect("a scene with no root is refused", sc.validate(tiny)[0], "scene: missing \"root\"")
+check_eq("a scene with no root is refused", sc.validate(tiny)[0], "scene: missing \"root\"")
 
 // ── a value that is only known after its expression is computed is still range-checked ──
 var refused = false
@@ -108,57 +108,58 @@ try {
   rn.render({ lg: 1, size: { w: 8, h: 8 }, background: [0, 0, 0], vars: { r: -1 },
     root: { id: "root", type: "group", children: [ { id: "a", type: "rect", x: 0, y: 0, w: 4, h: 4, radius: { var: "r" }, fill: [255, 255, 255] } ] } }, {})
 } else e { refused = true }
-expect("a computed negative radius raises", refused, true)
+check_eq("a computed negative radius raises", refused, true)
 
 var bad_bg = false
 try {
   rn.render({ lg: 1, size: { w: 8, h: 8 }, background: [0, 0, 0, 100], root: { id: "root", type: "group" } }, {})
 } else e { bad_bg = true }
-expect("a background with alpha raises", bad_bg, true)
+check_eq("a background with alpha raises", bad_bg, true)
 
 // ── render: the LG1 scene ────────────────────────────────────────────────────
 let items = rn.render(rect_scene.scene, {})
-expect("rect: items (group + rect)", len(items), 2)
-expect("rect: size", fb.w() * 1000 + fb.h(), 64048)
-expect("rect: background corner", fb.get(0, 0), 0x10141C)
-expect("rect: the rounded corner stays background", fb.get(8, 8), 0x10141C)
-expect("rect: centre is the accent", fb.get(32, 24), 0x40A0FF)
-expect("rect: inside the border is the accent", fb.get(12, 12), 0x40A0FF)
-expect("rect: left border", fb.get(8, 24), 0xFFFFFF)
-expect("rect: top border", fb.get(31, 8), 0xFFFFFF)
-expect("rect: just outside left", fb.get(7, 24), 0x10141C)
-expect("rect: last column of the box", fb.get(55, 24), 0xFFFFFF)
-expect("rect: just outside right", fb.get(56, 24), 0x10141C)
-expect("rect: checksum", checksum(), 2156434472)
-expect("rect: bmp size", len(bmp.encode()), 9270)
-expect("rect: bgrx size", len(fb.to_bgrx()), 64 * 48 * 4)
+check_eq("rect: items (group + rect)", len(items), 2)
+check_eq("rect: size", fb.w() * 1000 + fb.h(), 64048)
+check_eq("rect: background corner", fb.get(0, 0), 0x10141C)
+check_eq("rect: the rounded corner stays background", fb.get(8, 8), 0x10141C)
+check_eq("rect: centre is the accent", fb.get(32, 24), 0x40A0FF)
+check_eq("rect: inside the border is the accent", fb.get(12, 12), 0x40A0FF)
+check_eq("rect: left border", fb.get(8, 24), 0xFFFFFF)
+check_eq("rect: top border", fb.get(31, 8), 0xFFFFFF)
+check_eq("rect: just outside left", fb.get(7, 24), 0x10141C)
+check_eq("rect: last column of the box", fb.get(55, 24), 0xFFFFFF)
+check_eq("rect: just outside right", fb.get(56, 24), 0x10141C)
+check_eq("rect: checksum", checksum(), 2156434472)
+check_eq("rect: bmp size", len(bmp.encode()), 9270)
+check_eq("rect: bgrx size", len(fb.to_bgrx()), 64 * 48 * 4)
 
 // a variable override changes the pixels, and only through a declared variable
 rn.render(rect_scene.scene, { accent: [255, 0, 0] })
-expect("override: the accent is now red", fb.get(32, 24), 0xFF0000)
+check_eq("override: the accent is now red", fb.get(32, 24), 0xFF0000)
 var undeclared = false
 try { rn.render(rect_scene.scene, { nope: 1 }) } else e { undeclared = true }
-expect("override of an undeclared variable raises", undeclared, true)
+check_eq("override of an undeclared variable raises", undeclared, true)
 
 // ── render: the panel (layout, gradient, shadow, a bound width) ──────────────
 let pitems = rn.render(panel_scene.scene, {})
-expect("panel: items", len(pitems), 6)
-expect("panel: header box", [pitems[1].x, pitems[1].y, pitems[1].w, pitems[1].h], [8, 8, 144, 20])
-expect("panel: body box", [pitems[2].x, pitems[2].y, pitems[2].w, pitems[2].h], [8, 34, 144, 56])
-expect("panel: bar box", [pitems[4].x, pitems[4].y, pitems[4].w, pitems[4].h], [8, 96, 110, 16])
-expect("panel: meter box, width mapped from level 50", [pitems[5].x, pitems[5].y, pitems[5].w, pitems[5].h], [122, 96, 30, 16])
-expect("panel: background corner", fb.get(0, 0), 0x0A0C12)
-expect("panel: header gradient, left", fb.get(10, 10), 0x1F2A49)
-expect("panel: header gradient, middle", fb.get(80, 18), 0x2F64A3)
-expect("panel: body fill", fb.get(80, 60), 0x181C28)
-expect("panel: meter", fb.get(150, 110), 0x40A0FF)
-expect("panel: checksum", checksum(), 3947671957)
+check_eq("panel: items", len(pitems), 6)
+check_eq("panel: header box", [pitems[1].x, pitems[1].y, pitems[1].w, pitems[1].h], [8, 8, 144, 20])
+check_eq("panel: body box", [pitems[2].x, pitems[2].y, pitems[2].w, pitems[2].h], [8, 34, 144, 56])
+check_eq("panel: bar box", [pitems[4].x, pitems[4].y, pitems[4].w, pitems[4].h], [8, 96, 110, 16])
+check_eq("panel: meter box, width mapped from level 50", [pitems[5].x, pitems[5].y, pitems[5].w, pitems[5].h], [122, 96, 30, 16])
+check_eq("panel: background corner", fb.get(0, 0), 0x0A0C12)
+check_eq("panel: header gradient, left", fb.get(10, 10), 0x1F2A49)
+check_eq("panel: header gradient, middle", fb.get(80, 18), 0x2F64A3)
+check_eq("panel: body fill", fb.get(80, 60), 0x181C28)
+check_eq("panel: meter", fb.get(150, 110), 0x40A0FF)
+check_eq("panel: checksum", checksum(), 3947671957)
 
 // the same scene and variables give the same pixels, twice
 let first = checksum()
 rn.render(panel_scene.scene, {})
-expect("determinism: same scene, same pixels", checksum(), first)
+check_eq("determinism: same scene, same pixels", checksum(), first)
 
 // the level variable moves the meter: level 100 maps to width 60
 let wide = rn.render(panel_scene.scene, { level: 100 })
-expect("override: level 100 widens the meter", wide[5].w, 60)
+check_eq("override: level 100 widens the meter", wide[5].w, 60)
+print("checks passed:", passed)

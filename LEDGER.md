@@ -72,3 +72,29 @@ Evidence tags (what is actually known about the entry):
 | L-025 | 2026-11-30 | Found by writing L-022: LG1's v0.3 exit test ("edit the data, restart") needs a scene read at run time, but scenes are currently compiled-in Emerge map literals. Made the scene format (D2) a gate on LG1. | READ |
 
 New evidence tags: `PROPOSED` — a plan or suggestion, not confirmed by the owner · `CHECKED` — verified by a script in the sandbox (not by Emerge).
+
+## Entries added 2026-11-30 (first RUN)
+
+Toolchain for these entries: Emerge 1.13.0 from the owner's `_emerge.zip` (interpreter `node lang/eg.js`, Node v22 in the sandbox, as stage 0 only) and the committed native compiler `lang/native/bin/emerge` (Linux x86-64, sha256 `67c179cb7e1c903d6706626bf6024994f07ae88e8e43d515f2343f5e4fe99935`). Linux sandbox; nothing here was run on Windows.
+
+| ID | Date | Entry | Tag |
+|---|---|---|---|
+| L-026 | 2026-11-30 | First run of `tests/core.eg` under `eg run` and `eg check`: refused at 19:4, `expect` is a reserved word in Emerge, so `fn expect(...)` does not parse. Nothing in `lg/core/` or `scenes/` uses the word. | RUN |
+| L-027 | 2026-11-30 | Fix: the test helper renamed `check_eq` (64 call lines). `eg check` is clean on all 11 `.eg` files (the 9 in `lg/core/`, both scenes, `tests/core.eg`). `tests/core.eg` under `eg run`: 93 checks passed, exit 0. No change was needed in `lg/core/` or `scenes/`. | RUN |
+| L-028 | 2026-11-30 | The same `tests/core.eg` compiled with `lang/native/bin/emerge` (no Node) and run: 93 checks passed, exit 0, same as the interpreter. The tests that exercise the STATUS.md assumptions pass in both backends: `idiv` floors, a module's top-level `let` is read as `module.name`, lists compare by value, a map literal as an expression-bodied fn. The shadow smoothstep's large intermediates (about 5.3e13) give the same frame natively. | RUN |
+| L-029 | 2026-11-30 | Added `tests/render_bmp.eg` (renders both scenes, writes `<outdir>/rect.bmp` and `<outdir>/panel.bmp`) and one line at the end of `tests/core.eg`: `print("checks passed:", passed)`. Frames from the interpreter and from the native binary are byte-identical to each other and to `tests/golden/`: rect.bmp sha256 `171373db0b314118c0fa633a6833da402d6d7cef584a7bd6622f1481604a0aff`, panel.bmp sha256 `4f697f915036849e6243303226316d3b5fc7fac246f142e398bed9278bd16e82`. This closes L-006's "interpreter and native must give the same frame" for these two scenes and checks the Python oracle's goldens against Emerge itself. | RUN |
+| L-030 | 2026-11-30 | E0 evidence on the L-024 disagreement, from running the Emerge repo's own tests: `native.test.js` 117 passed, 0 failed; `selfhost.test.js` 16 passed, 0 failed (stage 0, 1 and 2 byte-identical; the compiler rebuilds itself in about 1.2 s); `lang/cie/test/self.test.eg` 3 passed. Natively compiled and run here: maps, lambdas, `try`/`else`, prelude functions (`map`, `sum`), fractional numbers (0.5 + 0.25), compartments with a hard constraint, and `ledger_verify()` (output equal to the interpreter's). The doc was right, the 2026-10-28 notes are out of date. Not checked: `**`. | RUN |
+| L-031 | 2026-11-30 | Windows target (E2), by reading: the compiler writes Linux ELF only. `pe.eg` exists and writes `hello.exe` and `window.exe` (imports from KERNEL32, USER32, GDI32), but `emerge.eg` and `codegen.eg` do not reference it, and `rt.eg` uses Linux system calls. Phase CIE12 (`native/pe.eg`, `rt.eg`, `codegen.eg`) is OPEN and depends on CIE11 (retire the interpreter), also OPEN. E2 therefore starts from `pe.eg`, not from nothing. `window.exe` already uses user32 and gdi32, so D1/E4 below is a live question, not a hypothetical. | READ |
+
+New evidence tag in use: `RUN` (L-026 to L-030). The legend's line "No entry has this tag yet" was true when written and is superseded by this section.
+
+## Open (yours), as of 2026-11-30
+
+1. E4 — widen "only kernel32" for a window (gdi32/user32), or another route? Unchanged. Until it is decided, Windows output for `emerge.exe` itself stays on kernel32 only.
+2. Scene format on disk, and group opacity: unchanged (the earlier Open list stands).
+
+## Next (supersedes the earlier Next)
+
+1. E2: kernel32 layer in `rt.eg` and PE output through `pe.eg`; milestones in order: `hello` → `tests/core.eg` (must print `checks passed: 93`) → `tests/render_bmp.eg` (must give the two hashes in L-029) → `emerge.exe` compiling itself (stage 1 = stage 2). Each milestone is run by the owner on Windows and the output recorded here as `RUN`.
+2. LG1 window (needs E2, E3 and decision 1). Phase 2 does not start until LG1's exit test passes.
+3. `STATUS.md` still says no `.eg` file has been run; it is out of date as of L-026 to L-029.
