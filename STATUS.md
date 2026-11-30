@@ -1,4 +1,4 @@
-# Looking Glass — STATUS (2026-11-29)
+# Looking Glass — STATUS (2026-11-30)
 
 Axioms: nothing pretends to work. Enterprise-grade code. This file says what is true, in those terms. Every change is logged in `LEDGER.md`.
 
@@ -12,19 +12,19 @@ LG1, software half: **scene data → layout → display items → pixels in a fr
 
 | Claim | Evidence |
 |---|---|
-| The integer algorithms (SDF coverage, blend, mix, gradient, shadow smoothstep, flex-like layout, map_range, BMP encoding) give a sensible, deterministic frame | `tools/oracle/lg_oracle.py`, an independent Python restatement, run here; both scenes rendered and looked at; golden BMPs in `tests/golden/` |
-| The golden checksums in `tests/core.eg` | produced by that oracle |
+| The integer algorithms give a sensible, deterministic frame | `tools/oracle/lg_oracle.py` (independent Python restatement); golden BMPs in `tests/golden/` |
+| `lg/core/`, both scenes and `tests/core.eg` parse and check clean | `eg check` on all 11 `.eg` files — L-027 (RUN) |
+| `tests/core.eg`: 93 checks pass | `eg run` (interpreter) L-027 and the native Linux compiler L-028, both RUN |
+| Interpreter and native give the same frame, equal to the goldens | `tests/render_bmp.eg`; rect.bmp sha256 `171373db...604a0aff`, panel.bmp sha256 `4f697f91...6e82` (full hashes in L-029) — RUN |
+| Assumptions about Emerge (`idiv` floors, module top-level `let` as `module.name`, lists compare by value, expression-bodied map fn, 64-bit shadow intermediates) | Held in both backends — L-028 |
+
+All RUN evidence is from a **Linux** sandbox. Nothing has been run on Windows.
 
 ## NOT verified — read this first
 
-- **No `.eg` file in this bundle has been run.** No Emerge toolchain was available when this was made. Everything under `lg/core/`
-  — the original seven files and the ones added/changed since — is unexecuted. The oracle proves the algorithms, not the Emerge text.
-- `tests/core.eg` is written and **not run**. First thing to do: run it with `eg`. Until it passes, treat the core as unproven.
+- **Nothing here has run on Windows.** The Windows target (E2) does not exist yet: the compiler writes Linux ELF only (L-031).
 - The oracle does not port `scene.validate`; its messages are covered only by hand-traced cases in `tests/core.eg`.
-- Assumptions about Emerge that the first run settles (listed in `tests/core.eg`): `idiv` floors; a module's top-level `let` is readable
-  as `module.name`; `len` works on bytes; lists compare by value with `==`; a map literal may be an expression-bodied fn.
-- Largest intermediate in the shadow smoothstep is about 5.3e13 (blur 256): needs 64-bit integers in the native target. Interpreter
-  and native must give the same frame; that has not been tested (`tests/difftest.sh`-style comparison is the right check).
+- No window, no clipping, no text, no button, no group opacity (see Not done).
 
 ## What changed in this pass (and why)
 
@@ -46,7 +46,7 @@ LG1, software half: **scene data → layout → display items → pixels in a fr
 
 ## Not done
 
-- **LG1 is not finished.** Its exit test (PHASEMAP Phase 1: edit the data, restart, the rectangle changes; resize keeps it) needs a
+- **LG1 is not finished** (its software half is verified on Linux; the window half is not started). Its exit test (PHASEMAP Phase 1: edit the data, restart, the rectangle changes; resize keeps it) needs a
   window. That needs Emerge E2/E3 (native windows, calling Windows) and E4 (the "only kernel32" axiom — your call, ADDENDUM Open 1).
   `fb.to_bgrx()` is already the buffer a 32-bpp DIB wants, so the window step is a blit, not a redesign.
 - No clipping: children larger than their box overflow it.

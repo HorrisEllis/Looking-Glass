@@ -97,4 +97,10 @@ New evidence tag in use: `RUN` (L-026 to L-030). The legend's line "No entry has
 
 1. E2: kernel32 layer in `rt.eg` and PE output through `pe.eg`; milestones in order: `hello` → `tests/core.eg` (must print `checks passed: 93`) → `tests/render_bmp.eg` (must give the two hashes in L-029) → `emerge.exe` compiling itself (stage 1 = stage 2). Each milestone is run by the owner on Windows and the output recorded here as `RUN`.
 2. LG1 window (needs E2, E3 and decision 1). Phase 2 does not start until LG1's exit test passes.
-3. `STATUS.md` still says no `.eg` file has been run; it is out of date as of L-026 to L-029.
+3. ~~`STATUS.md` still says no `.eg` file has been run~~ — done, L-032.
+
+## Entries added 2026-11-30 (continued, STATUS refresh)
+
+| ID | Date | Entry | Tag |
+|---|---|---|---|
+| L-032 | 2026-11-30 | `STATUS.md` rewritten where it contradicted L-026 to L-031: "Verified" now cites the RUN entries, "NOT verified" now says the gap is Windows (nothing run there), not "no `.eg` file has been run". No code changed; no new run was made for this entry (the Emerge repo is not in this bundle). | READ |
