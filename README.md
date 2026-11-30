@@ -1,11 +1,12 @@
 # Looking Glass
+nBy James Brooks. All rights reserved (`LICENSE`).
 
 A UI renderer, app host, UI editor and app builder — written in Emerge, to replace Electron and build applications from Emerge code.
 
 Read in this order:
 1. `SPEC.md` — what it is and why (v0.3, kept as written)
 2. `PHASEMAP.md` — the phased build plan with exit tests (kept as written)
-3. `ADDENDUM-2026-11-15.md` — what has been decided since: all Emerge, Emerge first, the editor and builder, Electron import
+3. `ADDENDUM-2026-11-15.md` and `ADDENDUM-2026-11-30.md` — what has been decided since: all Emerge, Emerge first, the editor and builder, Electron import
 4. `docs/eravos-v2-emerge-looking-glass.md` — the road from today's Emerge to Looking Glass, and ERAVOS on it
 5. `STATUS.md` — what is built, what is verified, what is not
 6. `LEDGER.md` — append-only log of every change and decision, each tagged with what is actually known about it

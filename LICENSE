@@ -1,0 +1,20 @@
+Looking Glass — Proprietary License
+
+Copyright (c) 2025-2026 James Brooks. All rights reserved.
+
+Looking Glass, including its UI renderer, app host, UI editor and app builder, its layered UI model (layers as a runtime operation,
+UI as typed data, the interaction contract between layers), its source code, specifications, phase maps, documentation and designs,
+is the property of James Brooks. It is the framework for making applications in Emerge, which is also his (see the Nexus license).
+
+No permission is granted to copy, fork, modify, merge, publish, distribute, sublicense, sell, or create derivative works of this
+software or any part of it, in source or compiled form, and no permission is granted to use it to train or evaluate machine learning
+models, without the prior written permission of James Brooks.
+
+Viewing this repository, where it is visible, grants no license of any kind.
+
+Exceptions, under their own terms:
+- Third-party packages and files keep their own licenses, as stated in them.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+For permission, contact James Brooks.
