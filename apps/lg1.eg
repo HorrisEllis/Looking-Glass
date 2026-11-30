@@ -1,0 +1,26 @@
+// apps/lg1.eg — LG1: a window and one rectangle, from data (PHASEMAP-EMERGE LG1; SPEC v0.3 §4, DECIDED: "one borderless window that draws
+// one rectangle from a data struct"). The scene is data (scenes/rect.eg); the renderer is Looking Glass's (lg/core); the surface is the
+// plumbing layer (lg/host/surface.eg). Build: emerge.exe apps/lg1.eg --target windows -o build/lg1.exe · Escape closes it.
+// Not yet: the scene read from a file at run time (decision D2, the format on disk, is the owner's); DPI scale.
+use "../lg/core/render.eg" as rn
+use "../lg/host/surface.eg" as surface
+use "../scenes/rect.eg" as data
+
+/** the scene laid out on a surface of w × h: the data's own, its size the surface's */
+fn on_surface(scene, w, h) {
+  var s = clone(scene)
+  s.size = { w: w, h: h }
+  return s
+}
+
+surface.open(480, 320)
+var open = true
+while open {
+  let what = surface.next()
+  if what == "close" {
+    open = false
+  } else {
+    rn.render(on_surface(data.scene, surface.width(), surface.height()), {})
+    surface.show()
+  }
+}
