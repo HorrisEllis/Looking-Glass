@@ -104,3 +104,14 @@ New evidence tag in use: `RUN` (L-026 to L-030). The legend's line "No entry has
 | ID | Date | Entry | Tag |
 |---|---|---|---|
 | L-032 | 2026-11-30 | `STATUS.md` rewritten where it contradicted L-026 to L-031: "Verified" now cites the RUN entries, "NOT verified" now says the gap is Windows (nothing run there), not "no `.eg` file has been run". No code changed; no new run was made for this entry (the Emerge repo is not in this bundle). | READ |
+
+## Entries added 2026-11-30 (on the owner's Windows machine)
+
+James, 2026-11-30: "want to get emerge.exe built." · "Yes, CIE12 now" · on the DLLs: "yes this is to replace electron. so yes allow others i guess. though i would rather invent my own than use other dlls, but compatability is important. so yes. This is the framework for making emerge applications." · "it is its own project. just in its wown folder for now."
+
+| ID | Date | Entry | Tag |
+|---|---|---|---|
+| L-033 | 2026-11-30 | E2 done (Nexus CIE12_windows, commits 3f44cec0f, 4f3008460): `emerge --target windows` writes a PE32+ over KERNEL32 (`rt_win.eg`: rt.eg's system calls answered by `win_sys6`; heap reserved and committed 16 MiB at a time where first touched, by a vectored exception handler; stack committed by the PE header). `emerge.exe` compiles itself: stage 1 (interpreter) = stage 2 = stage 3, sha256 `654acffd7eb1fda0…`. Linux output unchanged byte for byte. | RUN |
+| L-034 | 2026-11-30 | LG0 exit test on Windows, no Node: `emerge.exe tests/core.eg --target windows` (1.9 s) → `build/core.exe` prints `checks passed: 93`; `build/render_bmp.exe build` writes rect.bmp `171373db…` and panel.bmp `4f697f91…`, equal to the goldens (L-029). | RUN |
+| L-035 | 2026-11-30 | Decision 1 / E4, the owner's: other Windows DLLs are allowed, for compatibility, under the door; his direction kept beside it: he would rather invent his own than use other DLLs. Recorded in Nexus `docs/2026-11-06-cie-eg-build-phasemap.spec` CIE12 `decided_2026_11_30_E4_his`. | READ |
+| L-036 | 2026-11-30 | The project's home: its own folder, `D:\Projects\1-Active\Looking-Glass`, beside Emerge and Nexus. Built programs go to `build/` (not committed). | READ |
