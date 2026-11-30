@@ -1,0 +1,26 @@
+// lg/core/bmp.eg — the framebuffer as a 24-bit .bmp file: a frame anyone can open, and a stable thing to hash. Native subset: yes.
+use "./fb.eg" as fb
+use "./mem.eg" as mem
+
+fn le16(n) = [n & 255, (n >> 8) & 255]
+fn le32(n) = [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >> 24) & 255]
+
+fn encode() {
+  let wd = fb.w()
+  let ht = fb.h()
+  let row = idiv(wd * 3 + 3, 4) * 4              // each row is padded to 4 bytes
+  let size = 54 + row * ht
+  var out = mem.filled(size, 0)
+  let head = [0x42, 0x4D] + le32(size) + le32(0) + le32(54) + le32(40) + le32(wd) + le32(ht) + le16(1) + le16(24) + le32(0) + le32(row * ht) + le32(2835) + le32(2835) + le32(0) + le32(0)
+  for i, v in head { out[i] = v }
+  for y in 0..ht {
+    let at = 54 + (ht - 1 - y) * row               // rows are stored bottom-up
+    for x in 0..wd {
+      let c = fb.get(x, y)
+      out[at + x * 3] = c & 255
+      out[at + x * 3 + 1] = (c >> 8) & 255
+      out[at + x * 3 + 2] = (c >> 16) & 255
+    }
+  }
+  return bytes(out)
+}

@@ -1,0 +1,414 @@
+// lg/core/scene.eg — a scene is typed data (no markup). This module checks it, lays it out, and flattens it to display items for
+// raster.eg. Native subset: yes. Everything is refused by name and path, never guessed: an unknown key, a wrong type, a missing size,
+// a missing or duplicate id, a position the layout would ignore, a value that is out of range once its expression is computed.
+//
+//   { lg: 1, size: { w, h }, background: color, vars: { name: value }, root: element }
+//   element: { id, type: "rect" | "group", x, y, w, h, grow, layout, children, maps,
+//              rect only: opacity: 0..255, radius, fill, border: { width, color }, shadow: { dx, dy, blur, color } }
+//   A group paints nothing and has no opacity of its own (nothing here composites a group yet, so it is refused, not ignored).
+//   Every element becomes one display item, in paint order: a rect a "rect" item, a group a "group" item (box and maps only).
+//   fill:   color | { gradient: { from: color, to: color, dir: "v" | "h" } }
+//   layout: { dir: "col" | "row", gap, pad, align: "start" | "center" | "end" | "stretch" }
+//   maps:   { component: "<id>" } | { primitive: "<name>" } — what this element stands for. The core only checks its shape and
+//           carries it on the item; lg/meta resolves it (the core has no idea what a component is).
+// A number or color anywhere above may be an expression over the scene's variables (vars.eg).
+use "./color.eg" as col
+use "./vars.eg" as vr
+
+let TYPES = ["rect", "group"]
+let ELEMENT_KEYS = ["id", "type", "x", "y", "w", "h", "grow", "opacity", "layout", "children", "maps", "radius", "fill", "border", "shadow"]
+let GROUP_REFUSED = ["radius", "fill", "border", "shadow", "opacity"]
+let SCENE_KEYS = ["lg", "size", "background", "vars", "root"]
+let MAX_PIXELS = 16777216                          // the framebuffer's limit (fb.init)
+let ALIGNS = ["start", "center", "end", "stretch"]
+let ALIGN_LIST = join(ALIGNS, ", ")
+let TYPE_LIST = join(TYPES, ", ")
+
+// ── validation ───────────────────────────────────────────────────────────────
+
+/** a literal whole number, or an expression (its value is checked when it is computed) */
+fn numlike(v) = (type_of(v) == "num" and v == floor(v)) or vr.is_expr(v)
+
+fn color_errors(v, path) {
+  if vr.is_expr(v) { return vr.check(v, path) }
+  var errs = vr.check(v, path)                       // expressions nested in a literal list
+  if len(errs) > 0 { return errs }
+  try { col.parse(v, path) } else e { errs = errs + [e.message] }
+  return errs
+}
+
+fn num_errors(v, path, lo, hi) {
+  if not numlike(v) { return ["{path}: a whole number or an expression, got {repr(v)}"] }
+  if vr.is_expr(v) { return vr.check(v, path) }
+  if v < lo or v > hi { return ["{path}: {v} is outside {lo}..{hi}"] }
+  return []
+}
+
+fn unknown_keys(m, allowed, path) {
+  var errs = []
+  for k in keys(m) {
+    if not (allowed contains k) { errs = errs + ["{path}: unknown property \"{k}\""] }
+  }
+  return errs
+}
+
+fn fill_errors(v, path) {
+  if vr.is_expr(v) or type_of(v) == "list" { return color_errors(v, path) }
+  if type_of(v) != "map" or not has(v, "gradient") or len(keys(v)) != 1 { return ["{path}: a color, or a map with the single key gradient (from, to, dir)"] }
+  let g = v.gradient
+  if type_of(g) != "map" { return ["{path}.gradient: a map with from, to, dir"] }
+  var errs = unknown_keys(g, ["from", "to", "dir"], "{path}.gradient")
+  if has(g, "from") { errs = errs + color_errors(g.from, "{path}.gradient.from") } else { errs = errs + ["{path}.gradient: missing \"from\""] }
+  if has(g, "to") { errs = errs + color_errors(g.to, "{path}.gradient.to") } else { errs = errs + ["{path}.gradient: missing \"to\""] }
+  if has(g, "dir") and not (g.dir == "v" or g.dir == "h") { errs = errs + ["{path}.gradient.dir: \"v\" or \"h\", got {repr(g.dir)}"] }
+  return errs
+}
+
+fn border_errors(v, path) {
+  if type_of(v) != "map" { return ["{path}: a map with width, color"] }
+  var errs = unknown_keys(v, ["width", "color"], path)
+  if has(v, "width") { errs = errs + num_errors(v.width, "{path}.width", 0, 256) } else { errs = errs + ["{path}: missing \"width\""] }
+  if has(v, "color") { errs = errs + color_errors(v.color, "{path}.color") } else { errs = errs + ["{path}: missing \"color\""] }
+  return errs
+}
+
+fn shadow_errors(v, path) {
+  if type_of(v) != "map" { return ["{path}: a map with dx, dy, blur, color"] }
+  var errs = unknown_keys(v, ["dx", "dy", "blur", "color"], path)
+  for k in ["dx", "dy"] {
+    if has(v, k) { errs = errs + num_errors(v[k], "{path}.{k}", -1024, 1024) } else { errs = errs + ["{path}: missing \"{k}\""] }
+  }
+  if has(v, "blur") { errs = errs + num_errors(v.blur, "{path}.blur", 0, 256) } else { errs = errs + ["{path}: missing \"blur\""] }
+  if has(v, "color") { errs = errs + color_errors(v.color, "{path}.color") } else { errs = errs + ["{path}: missing \"color\""] }
+  return errs
+}
+
+fn layout_errors(v, path) {
+  if type_of(v) != "map" { return ["{path}: a map with dir, gap, pad, align"] }
+  var errs = unknown_keys(v, ["dir", "gap", "pad", "align"], path)
+  if not has(v, "dir") { errs = errs + ["{path}: missing \"dir\" (\"col\" or \"row\")"] }
+  else if not (v.dir == "col" or v.dir == "row") { errs = errs + ["{path}.dir: \"col\" or \"row\", got {repr(v.dir)}"] }
+  if has(v, "gap") { errs = errs + num_errors(v.gap, "{path}.gap", 0, 4096) }
+  if has(v, "pad") { errs = errs + num_errors(v.pad, "{path}.pad", 0, 4096) }
+  if has(v, "align") and not (ALIGNS contains v.align) { errs = errs + ["{path}.align: one of {ALIGN_LIST}, got {repr(v.align)}"] }
+  return errs
+}
+
+fn maps_errors(v, path) {
+  if type_of(v) != "map" or len(keys(v)) != 1 { return ["{path}: a map with exactly one key, component or primitive"] }
+  let k = keys(v)[0]
+  if not (k == "component" or k == "primitive") { return ["{path}: \"{k}\" is not component or primitive"] }
+  if type_of(v[k]) != "string" or len(v[k]) == 0 { return ["{path}.{k}: a non-empty string, got {repr(v[k])}"] }
+  return []
+}
+
+/** the problems of one element and everything under it. parent is null for the root, else the parent's layout (or null for none). */
+fn element_errors(el, path, is_root, parent_layout, under_parent) {
+  if type_of(el) != "map" { return ["{path}: an element is a map"] }
+  var errs = unknown_keys(el, ELEMENT_KEYS, path)
+  if not has(el, "id") { errs = errs + ["{path}: missing \"id\""] }
+  else if type_of(el.id) != "string" or len(el.id) == 0 { errs = errs + ["{path}.id: a non-empty string, got {repr(el.id)}"] }
+  if not has(el, "type") { return errs + ["{path}: missing \"type\" (one of {TYPE_LIST})"] }
+  if not (TYPES contains el.type) { return errs + ["{path}.type: one of {TYPE_LIST}, got {repr(el.type)}"] }
+  if el.type == "group" {
+    for k in GROUP_REFUSED {
+      if has(el, k) { errs = errs + ["{path}.{k}: a group does not paint and has no {k}; use a rect"] }
+    }
+  }
+  for k in ["x", "y"] {
+    if has(el, k) { errs = errs + num_errors(el[k], "{path}.{k}", -65536, 65536) }
+  }
+  for k in ["w", "h"] {
+    if has(el, k) { errs = errs + num_errors(el[k], "{path}.{k}", 0, 65536) }
+  }
+  if has(el, "opacity") { errs = errs + num_errors(el.opacity, "{path}.opacity", 0, 255) }
+  if has(el, "radius") { errs = errs + num_errors(el.radius, "{path}.radius", 0, 65536) }
+  if has(el, "grow") { errs = errs + num_errors(el.grow, "{path}.grow", 1, 4096) }
+  if has(el, "fill") { errs = errs + fill_errors(el.fill, "{path}.fill") }
+  if has(el, "border") { errs = errs + border_errors(el.border, "{path}.border") }
+  if has(el, "shadow") { errs = errs + shadow_errors(el.shadow, "{path}.shadow") }
+  if has(el, "maps") { errs = errs + maps_errors(el.maps, "{path}.maps") }
+  if has(el, "layout") { errs = errs + layout_errors(el.layout, "{path}.layout") }
+
+  // where it sits: the root may default; under a plain parent an element states its own box; under a layout the layout places it
+  if not is_root and parent_layout == null {
+    for k in ["x", "y", "w", "h"] {
+      if not has(el, k) { errs = errs + ["{path}: missing \"{k}\" (its parent has no layout, so it must say where it is)"] }
+    }
+    if has(el, "grow") { errs = errs + ["{path}.grow: its parent has no layout"] }
+  }
+  if not is_root and parent_layout != null and type_of(parent_layout) == "map" and has(parent_layout, "dir") {
+    let col_dir = parent_layout.dir == "col"
+    for k in ["x", "y"] {
+      if has(el, k) { errs = errs + ["{path}.{k}: its parent's layout places it; remove {k}"] }
+    }
+    var main = "w"
+    var cross = "h"
+    if col_dir {
+      main = "h"
+      cross = "w"
+    }
+    if has(el, "grow") and has(el, main) { errs = errs + ["{path}: has both grow and {main}"] }
+    if not has(el, "grow") and not has(el, main) { errs = errs + ["{path}: needs {main} or grow along the {parent_layout.dir} layout"] }
+    if has(parent_layout, "align") and parent_layout.align == "stretch" {
+      if has(el, cross) { errs = errs + ["{path}.{cross}: the layout stretches it; remove {cross}"] }
+    } else if not has(el, cross) { errs = errs + ["{path}: needs {cross} (the layout's align is not stretch)"] }
+  }
+
+  if has(el, "children") {
+    if type_of(el.children) != "list" { return errs + ["{path}.children: a list of elements"] }
+    var lay = null
+    if has(el, "layout") and type_of(el.layout) == "map" { lay = el.layout }
+    for i, k in el.children {
+      var kp = "{path}/{i}"
+      if type_of(k) == "map" and has(k, "id") and type_of(k.id) == "string" { kp = "{path}/{k.id}" }
+      errs = errs + element_errors(k, kp, false, lay, true)
+    }
+  } else if has(el, "layout") { errs = errs + ["{path}.layout: there are no children to lay out"] }
+  return errs
+}
+
+/** every id under el, in order */
+fn ids_of(el) {
+  var out = []
+  if type_of(el) != "map" { return out }
+  if has(el, "id") and type_of(el.id) == "string" { out = push(out, el.id) }
+  if has(el, "children") and type_of(el.children) == "list" {
+    for k in el.children { out = out + ids_of(k) }
+  }
+  return out
+}
+
+/** all the problems with a scene, as located messages; [] means the scene is valid */
+fn validate(scene) {
+  if type_of(scene) != "map" { return ["scene: a map"] }
+  var errs = unknown_keys(scene, SCENE_KEYS, "scene")
+  if not has(scene, "lg") { errs = errs + ["scene: missing \"lg\" (the format number, 1)"] }
+  else if scene.lg != 1 { errs = errs + ["scene.lg: this build reads format 1, got {repr(scene.lg)}"] }
+  if not has(scene, "size") or type_of(scene.size) != "map" { errs = errs + ["scene.size: a map with w, h"] }
+  else {
+    errs = errs + unknown_keys(scene.size, ["w", "h"], "scene.size")
+    for k in ["w", "h"] {
+      if not has(scene.size, k) { errs = errs + ["scene.size: missing \"{k}\""] }
+      else if type_of(scene.size[k]) != "num" or scene.size[k] != floor(scene.size[k]) or scene.size[k] < 1 or scene.size[k] > 16384 {
+        errs = errs + ["scene.size.{k}: a whole number 1..16384, got {repr(scene.size[k])}"]
+      }
+    }
+    if has(scene.size, "w") and has(scene.size, "h") and type_of(scene.size.w) == "num" and type_of(scene.size.h) == "num" {
+      if scene.size.w * scene.size.h > MAX_PIXELS { errs = errs + ["scene.size: {scene.size.w}x{scene.size.h} is more than {MAX_PIXELS} pixels"] }
+    }
+  }
+  if not has(scene, "background") { errs = errs + ["scene: missing \"background\""] }
+  else { errs = errs + color_errors(scene.background, "scene.background") }
+  if has(scene, "vars") {
+    if type_of(scene.vars) != "map" { errs = errs + ["scene.vars: a map of name to value"] }
+    else {
+      for k in keys(scene.vars) {
+        let t = type_of(scene.vars[k])
+        if not (t == "num" or t == "string" or t == "bool" or t == "list") { errs = errs + ["scene.vars.{k}: a number, string, bool or list, got {t}"] }
+      }
+    }
+  }
+  if not has(scene, "root") { return errs + ["scene: missing \"root\""] }
+  errs = errs + element_errors(scene.root, "root", true, null, false)
+  let ids = ids_of(scene.root)
+  var seen = []
+  for id in ids {
+    if seen contains id { errs = errs + ["root: the id \"{id}\" is used more than once"] }
+    else { seen = push(seen, id) }
+  }
+  for id in ids {
+    if type_of(id) == "string" and len(id) == 0 { errs = errs + ["root: an id is empty"] }
+  }
+  return errs
+}
+
+fn check(scene) {
+  let errs = validate(scene)
+  if len(errs) > 0 { raise("scene is not valid ({len(errs)} problems):\n" + join(errs, "\n")) }
+  return true
+}
+
+// ── flatten: layout + bindings → display items ───────────────────────────────
+
+var items = []
+
+fn put_item(it) { items = push(items, it) }
+
+fn color_of(v, vars, path) = col.parse(vr.eval(v, vars, path), path)
+
+/** a computed whole number must sit in the same range the literal check enforces: an expression is only known now */
+fn ranged(v, lo, hi, path) {
+  if v < lo or v > hi { raise("{path}: {v} is outside {lo}..{hi}") }
+  return v
+}
+
+fn make_item(el, x, y, w, h, vars, path) {
+  var radius = 0
+  if has(el, "radius") { radius = ranged(vr.num_of(el.radius, vars, "{path}.radius"), 0, 65536, "{path}.radius") }
+  var opacity = 255
+  if has(el, "opacity") { opacity = ranged(vr.num_of(el.opacity, vars, "{path}.opacity"), 0, 255, "{path}.opacity") }
+  var fill = null
+  if has(el, "fill") {
+    let f = vr.eval(el.fill, vars, "{path}.fill")
+    if type_of(f) == "list" {
+      let p = col.parse(f, "{path}.fill")
+      fill = { kind: "solid", c: p.c, a: p.a }
+    } else if type_of(f) == "map" and has(f, "gradient") {
+      var dir = "v"
+      if has(f.gradient, "dir") { dir = f.gradient.dir }
+      let p0 = col.parse(vr.eval(f.gradient.from, vars, "{path}.fill.gradient.from"), "{path}.fill.gradient.from")
+      let p1 = col.parse(vr.eval(f.gradient.to, vars, "{path}.fill.gradient.to"), "{path}.fill.gradient.to")
+      fill = { kind: "gradient", c0: p0.c, c1: p1.c, a0: p0.a, a1: p1.a, dir: dir }
+    } else {
+      raise("{path}.fill: computed to {repr(f)}, which is neither a color nor a gradient")
+    }
+  }
+  var border = null
+  if has(el, "border") {
+    let p = color_of(el.border.color, vars, "{path}.border.color")
+    border = { width: ranged(vr.num_of(el.border.width, vars, "{path}.border.width"), 0, 256, "{path}.border.width"), c: p.c, a: p.a }
+  }
+  var shadow = null
+  if has(el, "shadow") {
+    let p = color_of(el.shadow.color, vars, "{path}.shadow.color")
+    shadow = { dx: ranged(vr.num_of(el.shadow.dx, vars, "{path}.shadow.dx"), -1024, 1024, "{path}.shadow.dx"),
+               dy: ranged(vr.num_of(el.shadow.dy, vars, "{path}.shadow.dy"), -1024, 1024, "{path}.shadow.dy"),
+               blur: ranged(vr.num_of(el.shadow.blur, vars, "{path}.shadow.blur"), 0, 256, "{path}.shadow.blur"), c: p.c, a: p.a }
+  }
+  var maps = null
+  if has(el, "maps") { maps = el.maps }
+  return { type: "rect", id: el.id, x: x, y: y, w: w, h: h, radius: radius, opacity: opacity, fill: fill, border: border, shadow: shadow, maps: maps }
+}
+
+/** a group paints nothing; it still becomes an item so that what it stands for (maps) and its box reach lg/meta */
+fn make_group_item(el, x, y, w, h) {
+  var maps = null
+  if has(el, "maps") { maps = el.maps }
+  return { type: "group", id: el.id, x: x, y: y, w: w, h: h, maps: maps }
+}
+
+/** place the children of a laid-out element: fixed sizes first, then the free space shared by weight, the last grower taking the
+ *  remainder so the sizes add up exactly. Children larger than the box overflow it; nothing clips yet (STATUS.md, "Not done"). */
+fn lay_children(el, x, y, w, h, vars, path) {
+  let lay = el.layout
+  let col_dir = lay.dir == "col"
+  var spacing = 0
+  if has(lay, "gap") { spacing = vr.num_of(lay.gap, vars, "{path}.layout.gap") }
+  var pad = 0
+  if has(lay, "pad") { pad = vr.num_of(lay.pad, vars, "{path}.layout.pad") }
+  var align = "start"
+  if has(lay, "align") { align = lay.align }
+  let kids = el.children
+  let n = len(kids)
+  let ix = x + pad
+  let iy = y + pad
+  let iw = max(w - 2 * pad, 0)
+  let ih = max(h - 2 * pad, 0)
+  var inner_main = iw
+  var inner_cross = ih
+  var main_key = "w"
+  var cross_key = "h"
+  if col_dir {
+    inner_main = ih
+    inner_cross = iw
+    main_key = "h"
+    cross_key = "w"
+  }
+  var main = []                                            // the main-axis size of each child, or null while it still has to grow
+  var weight = []
+  var fixed = 0
+  var total_w = 0
+  var last_grow = -1
+  for i, k in kids {
+    let kp = "{path}/{k.id}"
+    if has(k, "grow") {
+      let g = vr.num_of(k.grow, vars, "{kp}.grow")
+      if g < 1 { raise("{kp}.grow: {g} is below 1") }
+      main = push(main, null)
+      weight = push(weight, g)
+      total_w += g
+      last_grow = i
+    } else {
+      let m = ranged(vr.num_of(k[main_key], vars, "{kp}.{main_key}"), 0, 65536, "{kp}.{main_key}")
+      main = push(main, m)
+      weight = push(weight, 0)
+      fixed += m
+    }
+  }
+  var free = inner_main - fixed - spacing * max(n - 1, 0)
+  if free < 0 { free = 0 }
+  var given = 0
+  for i in 0..n {
+    if main[i] == null {
+      var share = idiv(free * weight[i], total_w)
+      if i == last_grow { share = free - given }
+      main[i] = share
+      given += share
+    }
+  }
+  var cursor = 0
+  for i, k in kids {
+    let kp = "{path}/{k.id}"
+    var cs = inner_cross                                   // the cross-axis size
+    if align != "stretch" { cs = ranged(vr.num_of(k[cross_key], vars, "{kp}.{cross_key}"), 0, 65536, "{kp}.{cross_key}") }
+    var off = 0
+    if align == "center" { off = idiv(inner_cross - cs, 2) }
+    if align == "end" { off = inner_cross - cs }
+    if col_dir { place(k, ix + off, iy + cursor, cs, main[i], vars, kp) }
+    else { place(k, ix + cursor, iy + off, main[i], cs, vars, kp) }
+    cursor += main[i] + spacing
+  }
+  return null
+}
+
+/** one element at an absolute box: paint it, then its children (later children paint over earlier ones) */
+fn place(el, x, y, w, h, vars, path) {
+  if el.type == "rect" { put_item(make_item(el, x, y, w, h, vars, path)) }
+  else { put_item(make_group_item(el, x, y, w, h)) }
+  if has(el, "children") {
+    if has(el, "layout") { lay_children(el, x, y, w, h, vars, path) }
+    else {
+      for k in el.children {
+        let kp = "{path}/{k.id}"
+        let kx = ranged(vr.num_of(k.x, vars, "{kp}.x"), -65536, 65536, "{kp}.x")
+        let ky = ranged(vr.num_of(k.y, vars, "{kp}.y"), -65536, 65536, "{kp}.y")
+        let kw = ranged(vr.num_of(k.w, vars, "{kp}.w"), 0, 65536, "{kp}.w")
+        let kh = ranged(vr.num_of(k.h, vars, "{kp}.h"), 0, 65536, "{kp}.h")
+        place(k, x + kx, y + ky, kw, kh, vars, kp)
+      }
+    }
+  }
+  return null
+}
+
+/** the scene's variables with overrides laid over them (an override may not invent a variable: it must exist in the scene) */
+fn merged_vars(scene, overrides) {
+  var vars = {}
+  if has(scene, "vars") {
+    for k in keys(scene.vars) { vars[k] = scene.vars[k] }      // a copy: a map is shared by reference, and the scene must not change
+  }
+  for k in keys(overrides) {
+    if not has(vars, k) { raise("override \"{k}\": the scene declares no such variable") }
+    vars[k] = overrides[k]
+  }
+  return vars
+}
+
+/** the scene, checked, laid out and bound: the display items in paint order. Same scene + same variables → the same items. */
+fn flatten(scene, overrides) {
+  check(scene)
+  let vars = merged_vars(scene, overrides)
+  items = []
+  let r = scene.root
+  var x = 0
+  var y = 0
+  var w = scene.size.w
+  var h = scene.size.h
+  if has(r, "x") { x = ranged(vr.num_of(r.x, vars, "/{r.id}.x"), -65536, 65536, "/{r.id}.x") }
+  if has(r, "y") { y = ranged(vr.num_of(r.y, vars, "/{r.id}.y"), -65536, 65536, "/{r.id}.y") }
+  if has(r, "w") { w = ranged(vr.num_of(r.w, vars, "/{r.id}.w"), 0, 65536, "/{r.id}.w") }
+  if has(r, "h") { h = ranged(vr.num_of(r.h, vars, "/{r.id}.h"), 0, 65536, "/{r.id}.h") }
+  place(r, x, y, w, h, vars, "/{r.id}")
+  return items
+}

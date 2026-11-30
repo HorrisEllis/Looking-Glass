@@ -1,0 +1,103 @@
+// lg/core/vars.eg — variables and the tiny expression set (SPEC §2.6, PHASEMAP phase 2). Native subset: yes.
+// A variable is a named value: a whole number, a string, a bool, or a list (a color). Any property of an element is a literal or an
+// expression. There are exactly four expressions, all pure, all integer math (floor division, so every backend agrees):
+//   { var: "name" }                                  the variable's value
+//   { map_range: { v, from: [a, b], to: [c, d] } }   c + floor((v − a) × (d − c) / (b − a))   — no clamping; wrap it in clamp
+//   { clamp: { v, lo, hi } }                         v held between lo and hi
+//   { mix: { a, b, t, of } }                         a at t = 0 … b at t = of (rounded); a and b may be equal-length lists (colors)
+// Nothing else. A general scripting language is phase 9, behind permissions; this is not it.
+use "./color.eg" as col
+
+let EXPRS = ["var", "map_range", "clamp", "mix"]
+let FIELDS = { map_range: ["v", "from", "to"], clamp: ["v", "lo", "hi"], mix: ["a", "b", "t", "of"] }
+
+/** a map with exactly one key, and that key one of the four expression names */
+fn is_expr(v) {
+  if type_of(v) != "map" { return false }
+  let ks = keys(v)
+  return len(ks) == 1 and (EXPRS contains ks[0])
+}
+
+/** structural problems in v and in everything nested in it, as located messages; [] when it is well formed */
+fn check(v, path) {
+  var errs = []
+  if type_of(v) == "list" {
+    for i, e in v { errs = errs + check(e, "{path}[{i}]") }
+    return errs
+  }
+  if not is_expr(v) { return errs }
+  let k = keys(v)[0]
+  let a = v[k]
+  if k == "var" {
+    if type_of(a) != "string" or len(a) == 0 { errs = errs + ["{path}.var: a variable name (a non-empty string), got {repr(a)}"] }
+    return errs
+  }
+  let allowed = join(FIELDS[k], ", ")
+  if type_of(a) != "map" { return ["{path}.{k}: a map with the fields {allowed}"] }
+  for f in FIELDS[k] {
+    if has(a, f) { errs = errs + check(a[f], "{path}.{k}.{f}") }
+    else { errs = errs + ["{path}.{k}: missing \"{f}\""] }
+  }
+  for f in keys(a) {
+    if not (FIELDS[k] contains f) { errs = errs + ["{path}.{k}: unknown field \"{f}\" (allowed: {allowed})"] }
+  }
+  return errs
+}
+
+fn whole(v, path) {
+  if type_of(v) != "num" or v != floor(v) { raise("{path}: expected a whole number, got {repr(v)}") }
+  return v
+}
+
+/** the value of v: a literal is itself, an expression is computed against vars; lists are evaluated element by element.
+ *  Unknown variables, wrong types and a zero-width range raise, naming the path: nothing is guessed. */
+fn eval(v, vars, path) {
+  if type_of(v) == "list" {
+    var out = []
+    for i, e in v { out = push(out, eval(e, vars, "{path}[{i}]")) }
+    return out
+  }
+  if not is_expr(v) { return v }
+  let k = keys(v)[0]
+  let a = v[k]
+  if k == "var" {
+    if not has(vars, a) { raise("{path}: unknown variable \"{a}\"") }
+    return vars[a]
+  }
+  if k == "map_range" {
+    let x = whole(eval(a.v, vars, "{path}.map_range.v"), "{path}.map_range.v")
+    let f = eval(a.from, vars, "{path}.map_range.from")
+    let t = eval(a.to, vars, "{path}.map_range.to")
+    if type_of(f) != "list" or len(f) != 2 or type_of(t) != "list" or len(t) != 2 { raise("{path}.map_range: from and to are each [a, b]") }
+    let f0 = whole(f[0], "{path}.map_range.from[0]")
+    let f1 = whole(f[1], "{path}.map_range.from[1]")
+    let t0 = whole(t[0], "{path}.map_range.to[0]")
+    let t1 = whole(t[1], "{path}.map_range.to[1]")
+    if f0 == f1 { raise("{path}.map_range: from is an empty range [{f0}, {f1}]") }
+    return t0 + idiv((x - f0) * (t1 - t0), f1 - f0)
+  }
+  if k == "clamp" {
+    let x = whole(eval(a.v, vars, "{path}.clamp.v"), "{path}.clamp.v")
+    let lo = whole(eval(a.lo, vars, "{path}.clamp.lo"), "{path}.clamp.lo")
+    let hi = whole(eval(a.hi, vars, "{path}.clamp.hi"), "{path}.clamp.hi")
+    if lo > hi { raise("{path}.clamp: lo {lo} is above hi {hi}") }
+    return max(lo, min(x, hi))
+  }
+  // mix
+  let t = whole(eval(a.t, vars, "{path}.mix.t"), "{path}.mix.t")
+  let of = whole(eval(a.of, vars, "{path}.mix.of"), "{path}.mix.of")
+  if of < 1 { raise("{path}.mix: of must be at least 1, got {of}") }
+  let u = max(0, min(t, of))
+  let x = eval(a.a, vars, "{path}.mix.a")
+  let y = eval(a.b, vars, "{path}.mix.b")
+  if type_of(x) == "list" and type_of(y) == "list" {
+    if len(x) != len(y) { raise("{path}.mix: a has {len(x)} entries and b has {len(y)}") }
+    var out = []
+    for i in 0..len(x) { out = push(out, col.mix_ch(whole(x[i], "{path}.mix.a[{i}]"), whole(y[i], "{path}.mix.b[{i}]"), u, of)) }
+    return out
+  }
+  return col.mix_ch(whole(x, "{path}.mix.a"), whole(y, "{path}.mix.b"), u, of)
+}
+
+/** eval, and the result must be a whole number */
+fn num_of(v, vars, path) = whole(eval(v, vars, path), path)

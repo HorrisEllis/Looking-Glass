@@ -1,0 +1,27 @@
+// lg/core/geom.eg — integer geometry. Distances are in 1/16 of a pixel (fixed point, 4 bits), so the shapes are signed distance
+// fields with no fractions, and every backend computes the same bits. Native subset: yes.
+
+fn clamp(v, lo, hi) = max(lo, min(v, hi))
+
+/** floor(sqrt(n)) for a whole n >= 0. The float root is only a first guess: the two loops make the answer exact. */
+fn isqrt(n) {
+  if n < 2 { return n }
+  var r = floor(sqrt(n))
+  while r * r > n { r -= 1 }
+  while (r + 1) * (r + 1) <= n { r += 1 }
+  return r
+}
+
+/** signed distance, in 1/16 px, from the point (px, py) to a rounded box centred at (cx, cy) with half-size (hx, hy) and corner
+ *  radius r (all in 1/16 px). Negative inside, zero on the edge, positive outside. */
+fn sd_round_box(px, py, cx, cy, hx, hy, r) {
+  let qx = abs(px - cx) - (hx - r)
+  let qy = abs(py - cy) - (hy - r)
+  let ox = max(qx, 0)
+  let oy = max(qy, 0)
+  var outside = 0
+  if ox > 0 and oy > 0 { outside = isqrt(ox * ox + oy * oy) }
+  else if ox > 0 { outside = ox }
+  else { outside = oy }
+  return outside + min(max(qx, qy), 0) - r
+}

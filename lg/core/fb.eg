@@ -1,0 +1,42 @@
+// lg/core/fb.eg — the framebuffer: width × height pixels, each a packed 0xRRGGBB int, in one list. It is this module's own state
+// (an Emerge list can only be changed through a var, so the buffer lives here and is changed by the fns below). Native subset: yes.
+
+use "./mem.eg" as mem
+
+var px = []
+var width = 0
+var height = 0
+
+fn w() = width
+fn h() = height
+
+/** a new buffer, every pixel bg */
+fn init(wd, ht, bg) {
+  if wd < 1 or ht < 1 or wd * ht > 16777216 { raise("fb.init: bad size {wd}x{ht} (1..16777216 pixels)") }
+  width = wd
+  height = ht
+  px = mem.filled(wd * ht, bg)
+}
+
+fn get(x, y) {
+  if x < 0 or y < 0 or x >= width or y >= height { raise("fb.get: ({x}, {y}) is outside {width}x{height}") }
+  return px[y * width + x]
+}
+
+fn put(x, y, c) {
+  if x < 0 or y < 0 or x >= width or y >= height { raise("fb.put: ({x}, {y}) is outside {width}x{height}") }
+  px[y * width + x] = c
+}
+
+/** the pixels as 32-bit BGRX, top row first: what Windows' DIB 32-bpp BI_RGB wants */
+fn to_bgrx() {
+  let n = width * height
+  var out = mem.filled(n * 4, 0)
+  for i in 0..n {
+    let c = px[i]
+    out[i * 4] = c & 255
+    out[i * 4 + 1] = (c >> 8) & 255
+    out[i * 4 + 2] = (c >> 16) & 255
+  }
+  return bytes(out)
+}

@@ -1,0 +1,16 @@
+// lg/core/mem.eg — lists of a known length. Native subset: yes. Uses only list concatenation, so it needs nothing the other core
+// modules do not already use. Built by doubling: the cost is about n element copies in total, not n pushes that each copy the list.
+
+/** a list of n copies of v. n must be a whole number >= 0. */
+fn filled(n, v) {
+  if type_of(n) != "num" or n != floor(n) or n < 0 { raise("mem.filled: a length is a whole number >= 0, got {repr(n)}") }
+  var out = []
+  var block = [v]                                  // 2^k copies of v
+  var m = n
+  while m > 0 {
+    if (m & 1) == 1 { out = out + block }
+    m = m >> 1
+    if m > 0 { block = block + block }
+  }
+  return out
+}

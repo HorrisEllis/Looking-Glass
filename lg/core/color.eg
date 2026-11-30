@@ -1,0 +1,42 @@
+// lg/core/color.eg — colors as packed integers 0xRRGGBB, and the integer math on them.
+// No fractions anywhere: the interpreter and the native compiler must give the same bits. Native subset: yes.
+
+fn pack(r, g, b) = (r << 16) | (g << 8) | b
+fn red(c) = (c >> 16) & 255
+fn green(c) = (c >> 8) & 255
+fn blue(c) = c & 255
+
+/** one channel: d under s at alpha a (0..255), rounded to nearest */
+fn blend_ch(d, s, a) = idiv(d * (255 - a) + s * a + 127, 255)
+
+/** dst under src at alpha a (0..255) */
+fn blend(dst, src, a) {
+  if a <= 0 { return dst }
+  if a >= 255 { return src }
+  return pack(blend_ch(red(dst), red(src), a), blend_ch(green(dst), green(src), a), blend_ch(blue(dst), blue(src), a))
+}
+
+/** one channel: a at t = 0, b at t = of, rounded to nearest */
+fn mix_ch(a, b, t, of) = idiv(a * (of - t) + b * t + idiv(of, 2), of)
+
+/** c0 at t = 0, c1 at t = of; t outside 0..of is held at the ends */
+fn mix(c0, c1, t, of) {
+  if of < 1 { raise("color.mix: 'of' must be at least 1, got {of}") }
+  let u = max(0, min(t, of))
+  return pack(mix_ch(red(c0), red(c1), u, of), mix_ch(green(c0), green(c1), u, of), mix_ch(blue(c0), blue(c1), u, of))
+}
+
+/** a scene color [r, g, b] or [r, g, b, a] → { c: packed, a: 0..255 }; anything else raises, naming where */
+fn parse(v, path) {
+  if type_of(v) != "list" or (len(v) != 3 and len(v) != 4) {
+    raise("{path}: a color is [r, g, b] or [r, g, b, a], got {repr(v)}")
+  }
+  for i, n in v {
+    if type_of(n) != "num" or n != floor(n) or n < 0 or n > 255 {
+      raise("{path}[{i}]: a color channel is a whole number 0..255, got {repr(n)}")
+    }
+  }
+  var a = 255
+  if len(v) == 4 { a = v[3] }
+  return { c: pack(v[0], v[1], v[2]), a: a }
+}

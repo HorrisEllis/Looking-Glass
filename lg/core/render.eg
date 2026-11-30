@@ -1,0 +1,20 @@
+// lg/core/render.eg — one scene in, one framebuffer out: check → flatten → clear to the background → paint. Native subset: yes.
+// This is LG1's software half (README: "one rectangle from data"). No window yet: the result is in fb.eg, and bmp.encode() turns it
+// into a file anyone can open.
+use "./color.eg" as col
+use "./vars.eg" as vr
+use "./fb.eg" as fb
+use "./raster.eg" as rs
+use "./scene.eg" as sc
+
+/** the scene drawn into fb with the variable overrides laid over its own variables; returns the display items it drew.
+ *  Anything wrong raises, naming the path. A background with alpha is refused: there is nothing behind the framebuffer to blend with. */
+fn render(scene, overrides) {
+  let items = sc.flatten(scene, overrides)                 // checks the scene first
+  let vars = sc.merged_vars(scene, overrides)
+  let bg = col.parse(vr.eval(scene.background, vars, "scene.background"), "scene.background")
+  if bg.a != 255 { raise("scene.background: alpha {bg.a} has nothing to blend with; a background is opaque") }
+  fb.init(scene.size.w, scene.size.h, bg.c)
+  rs.draw_all(items)
+  return items
+}

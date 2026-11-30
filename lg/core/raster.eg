@@ -1,0 +1,123 @@
+// lg/core/raster.eg — display items → pixels, in software, with integer math only. Native subset: yes.
+// A shape is a signed distance field (geom.sd_round_box, 1/16 px). Coverage is a one-pixel ramp centred on the edge, so edges are
+// smooth at any size with no multisampling. Same items in → the same pixels out, on every backend.
+//
+// A display item (made by scene.flatten, never written by hand):
+//   { type: "group", id, x, y, w, h, maps }  — nothing to paint; drawn as nothing, on purpose (a type this file does not know raises)
+//   { type: "rect", id, x, y, w, h, radius, opacity: 0..255,
+//     fill:   null | { kind: "solid", c, a } | { kind: "gradient", c0, c1, a0, a1, dir: "v" | "h" },
+//     border: null | { width, c, a },
+//     shadow: null | { dx, dy, blur, c, a } }
+use "./color.eg" as col
+use "./geom.eg" as geo
+use "./fb.eg" as fb
+
+/** a (0..255) scaled by b (0..255) */
+fn scale(a, b) = idiv(a * b + 127, 255)
+
+/** coverage 0..255 for a signed distance d (1/16 px): fully in at d <= -8, fully out at d >= 8 */
+fn cover(d) = idiv(geo.clamp(8 - d, 0, 16) * 255 + 8, 16)
+
+/** the corner radius in 1/16 px, never more than half the short side */
+fn corner16(it) = min(it.radius * 16, min(it.w, it.h) * 8)
+
+/** [color, alpha] of the fill at the pixel (x, y), sampled at the pixel's centre */
+fn fill_at(it, x, y) {
+  let f = it.fill
+  if f.kind == "solid" { return [f.c, f.a] }
+  var t = 0
+  var of = 1
+  if f.dir == "v" {
+    t = (y - it.y) * 2 + 1
+    of = it.h * 2
+  } else {
+    t = (x - it.x) * 2 + 1
+    of = it.w * 2
+  }
+  return [col.mix(f.c0, f.c1, t, of), col.mix_ch(f.a0, f.a1, max(0, min(t, of)), of)]
+}
+
+/** the soft shadow: the item's box moved by (dx, dy), edge softened over `blur` px, painted only outside the item itself */
+fn draw_shadow(it) {
+  let s = it.shadow
+  let pad = s.blur + 1
+  let x0 = max(min(it.x, it.x + s.dx) - pad, 0)
+  let x1 = min(max(it.x + it.w, it.x + it.w + s.dx) + pad, fb.w())
+  let y0 = max(min(it.y, it.y + s.dy) - pad, 0)
+  let y1 = min(max(it.y + it.h, it.y + it.h + s.dy) + pad, fb.h())
+  let r16 = corner16(it)
+  let hx = it.w * 8
+  let hy = it.h * 8
+  let cx = (2 * it.x + it.w) * 8
+  let cy = (2 * it.y + it.h) * 8
+  let b16 = s.blur * 16
+  for y in y0..y1 {
+    for x in x0..x1 {
+      let ds = geo.sd_round_box(x * 16 + 8, y * 16 + 8, cx + s.dx * 16, cy + s.dy * 16, hx, hy, r16)
+      var a = 0
+      if b16 == 0 { a = cover(ds) }
+      else {
+        // smoothstep over the blur width, centred on the shadow box's edge: 3u² − 2u³ with u = t / blur
+        let t = geo.clamp(idiv(b16, 2) - ds, 0, b16)
+        let b3 = b16 * b16 * b16
+        a = idiv(t * t * (3 * b16 - 2 * t) * 255 + idiv(b3, 2), b3)
+      }
+      if a > 0 {
+        let own = cover(geo.sd_round_box(x * 16 + 8, y * 16 + 8, cx, cy, hx, hy, r16))
+        let k = scale(scale(scale(a, 255 - own), s.a), it.opacity)
+        if k > 0 { fb.put(x, y, col.blend(fb.get(x, y), s.c, k)) }
+      }
+    }
+  }
+}
+
+/** the rounded box: shadow, then fill, then border, each blended over what is already there */
+fn draw_rect(it) {
+  if it.shadow != null { draw_shadow(it) }
+  if it.fill == null and it.border == null { return null }
+  let r16 = corner16(it)
+  let hx = it.w * 8
+  let hy = it.h * 8
+  let cx = (2 * it.x + it.w) * 8
+  let cy = (2 * it.y + it.h) * 8
+  var bw16 = 0
+  if it.border != null { bw16 = it.border.width * 16 }
+  let x0 = max(it.x - 1, 0)
+  let x1 = min(it.x + it.w + 1, fb.w())
+  let y0 = max(it.y - 1, 0)
+  let y1 = min(it.y + it.h + 1, fb.h())
+  for y in y0..y1 {
+    for x in x0..x1 {
+      let d = geo.sd_round_box(x * 16 + 8, y * 16 + 8, cx, cy, hx, hy, r16)
+      if d < 8 {
+        let a_out = cover(d)
+        var a_in = a_out
+        if bw16 > 0 { a_in = cover(d + bw16) }          // the inner edge is the outer shape pulled in by the border width
+        var c = fb.get(x, y)
+        if it.fill != null {
+          let f = fill_at(it, x, y)
+          let fa = scale(scale(a_in, f[1]), it.opacity)
+          if fa > 0 { c = col.blend(c, f[0], fa) }
+        }
+        if bw16 > 0 {
+          let ba = scale(scale(max(a_out - a_in, 0), it.border.a), it.opacity)
+          if ba > 0 { c = col.blend(c, it.border.c, ba) }
+        }
+        fb.put(x, y, c)
+      }
+    }
+  }
+  return null
+}
+
+/** one display item; a type nobody drew yet is an error, never a skipped item */
+fn draw(it) {
+  if it.type == "rect" { return draw_rect(it) }
+  if it.type == "group" { return null }
+  raise("raster: no painter for item type \"{it.type}\" (item {it.id})")
+}
+
+fn draw_all(items) {
+  for it in items { draw(it) }
+  return len(items)
+}
