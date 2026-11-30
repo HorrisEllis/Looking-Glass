@@ -1,5 +1,6 @@
 # Looking Glass
-nBy James Brooks. All rights reserved (`LICENSE`).
+
+By James Brooks. All rights reserved (`LICENSE`).
 
 A UI renderer, app host, UI editor and app builder — written in Emerge, to replace Electron and build applications from Emerge code.
 
