@@ -129,10 +129,20 @@ fn draw_text(it) {
   let cw = 6 * it.scale
   let fits = idiv(it.w, cw)
   if fits < 1 { return null }
-  let s = tx.fit(it.text, fits)
+  if has(it, "lines") and it.lines != null {                // wrapped: line after line from the top, each in its line's height
+    let off = idiv(it.line - 7 * it.scale, 2)
+    for i, ln in it.lines { draw_line(it, tx.fit(ln, fits), it.y + i * it.line + off) }
+    return null
+  }
+  draw_line(it, tx.fit(it.text, fits), it.y + idiv(it.h - 7 * it.scale, 2))
+  return null
+}
+
+fn draw_line(it, s, y) {
   var x = it.x
   if it.center { x = it.x + idiv(it.w - tx.width(s, it.scale), 2) }
-  tx.draw(x, it.y + idiv(it.h - 7 * it.scale, 2), s, it.c, it.scale)
+  if has(it, "end") and it.end { x = it.x + it.w - tx.width(s, it.scale) }
+  tx.draw(x, y, s, it.c, it.scale)
   return null
 }
 

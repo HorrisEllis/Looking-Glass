@@ -136,3 +136,4 @@ make powerful. this is something new. invented. like the editor can edit the ui 
 | L-047 | 2026-12-02 | Mapped, not built (his: "need to be able to build installers … hook into cos as a compartment that can build the uis for compartments"): EGX-M8 installers in Emerge (replacing electron-builder), EGX-M9 EGX as a COS compartment archetype. The extension for applications is open: `.egx` or `.egui` (his). | READ |
 | L-048 | 2026-12-02 | cos-ui.exe (code-built) proved COS without Electron: EGX-M1 input, localhost sockets, bitmap typeface; first live Stop crashed on a reset connection, fixed | RUN |
 | L-049 | 2026-12-02 | LG2: text, button, list, when, sources in scenes; apps/play.eg plays scenes/cos.scene live; core 93/93, goldens byte-equal | RUN |
+| L-050 | 2026-12-02 | LG2b: the copilot chat as scenes/chat.scene, live on :3750, non-blocking send (net_poll); core 93/93, goldens byte-equal; minimised 0x0 crash found and guarded | RUN |

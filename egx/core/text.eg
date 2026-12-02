@@ -24,6 +24,59 @@ fn draw(x, y, s, c, scale) {
   }
 }
 
+/** s in the font's characters: common punctuation beyond ASCII as its ASCII look-alike, anything else one "?" (2026-12-02, the chat) */
+fn plain(s) {
+  var t = s
+  for p in [["·", "."], ["—", "-"], ["–", "-"], ["’", "'"], ["‘", "'"], ["“", "\""], ["”", "\""], ["…", "..."], ["▸", ">"], ["▾", "v"],
+            ["⌄", "v"], ["→", "->"], ["←", "<-"], ["•", "*"], ["×", "x"], ["\t", "  "], ["\r", ""]] {
+    t = replace(t, p[0], p[1])
+  }
+  let b = bytes(t)
+  let n = byte_len(t)
+  var high = false
+  var i = 0
+  while i < n and not high {
+    if b[i] >= 128 { high = true }
+    i = i + 1
+  }
+  if not high { return t }
+  var out = []
+  for j in 0..n {
+    let c = b[j]
+    if c < 128 { out = push(out, c) } else if c >= 192 { out = push(out, 63) }
+  }
+  return utf8(bytes(out))
+}
+
+/** s as lines of at most n characters: words kept whole where they fit, a word longer than a line cut; "" is no lines */
+fn wrap(s, n) {
+  if s == "" { return [] }
+  let m = max(n, 1)
+  var lines = []
+  for para in split(s, "\n") {
+    var cur = ""
+    for w in split(para, " ") {
+      var word = w
+      while len(word) > m {
+        if len(cur) > 0 {
+          lines = push(lines, cur)
+          cur = ""
+        }
+        lines = push(lines, slice(word, 0, m))
+        word = slice(word, m, len(word))
+      }
+      if len(cur) == 0 { cur = word }
+      else if len(cur) + 1 + len(word) <= m { cur = cur + " " + word }
+      else {
+        lines = push(lines, cur)
+        cur = word
+      }
+    }
+    lines = push(lines, cur)
+  }
+  return lines
+}
+
 /** s cut to at most n characters, "…" shown as ".." when cut */
 fn fit(s, n) {
   if len(s) <= n { return s }

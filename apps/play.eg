@@ -6,6 +6,11 @@
 //     "pick" takes one field of the answer; "count" adds "<name>.<count>" values (rows whose field is in the list); "<name>.count" always
 //   - buttons: on "close" · "refresh" · "post <source> <path>" (to that source's port, { "by": "person" }: the click is his act, MG-006;
 //     a button with confirm asks first, the second click acts); the source is read again after
+//     · "send <source> <path> <field> <input>" (LG2b, the chat: POSTs { <field>: what the input holds } and does not wait: the row shows at
+//       once with "wait" set, the answer is read as it arrives on later ticks, then the source is read again)
+//   - typing goes to the input (printable keys, Backspace; Enter asks for the input's on)
+//   - a source may say "defaults" (fields a row lacks), "as": "vals" (a map answer's fields become "<name>.<field>" values), every 0 (read
+//     only at the start and after an action)
 //   - the wheel scrolls the list under the pointer; the file is read again on every tick and a valid change is drawn at once (a file that
 //     is not a valid scene is never shown: the last good one stays and the status line says why)
 // Build: emerge.exe apps/play.eg --target windows -o build/egx-play.exe · Run: egx-play.exe [scene] (scenes/cos.scene, or ../scenes/cos.scene)
@@ -36,6 +41,15 @@ fn read_source(st, name) {
     return s
   }
   var v = parse_json(r.body)
+  if has(src, "as") and src["as"] == "vals" {
+    if type_of(v) == "map" {
+      for k in keys(v) {
+        let t = type_of(v[k])
+        if t == "string" or t == "num" or t == "bool" { s.vals[name + "." + k] = v[k] }
+      }
+    }
+    return s
+  }
   if has(src, "pick") { v = v[src.pick] }
   if type_of(v) != "list" { v = [v] }
   var rows = []
@@ -45,9 +59,13 @@ fn read_source(st, name) {
       for k in keys(x) {
         if x[k] == null { m[k] = "" } else { m[k] = x[k] }
       }
+      if has(src, "defaults") {
+        for k in keys(src.defaults) { if not has(m, k) { m[k] = src.defaults[k] } }
+      }
       rows = push(rows, m)
     } else { rows = push(rows, x) }
   }
+  for p in st.pending { if p.source == name { rows = push(rows, p.row) } }   // a sent row stays in view until its answer is in
   s.data[name] = rows
   s.vals[name + ".count"] = len(rows)
   if has(src, "count") {
@@ -73,6 +91,7 @@ fn read_all(st) {
 }
 
 fn items_now(st, w, h) {
+  if w < 1 or h < 1 { return [] }                                // minimised: Windows says 0 x 0, nothing to hit
   sc.set_ctx(ctx_of(st))
   return sc.flatten(sized(st.scene, w, h), {})
 }
@@ -87,6 +106,7 @@ fn hit(items, x, y, want) {
 }
 
 fn draw(st) {
+  if surface.width() < 1 or surface.height() < 1 { return null }   // minimised: nothing to draw (found 2026-12-02: a 0 x 0 scene raised)
   sc.set_ctx(ctx_of(st))
   rn.render(sized(st.scene, surface.width(), surface.height()), {})
   surface.show()
@@ -104,6 +124,30 @@ fn act(st, it) {
   if w[0] == "refresh" {
     s.vals.status = "read again"
     return read_all(s)
+  }
+  if w[0] == "send" and len(w) == 5 and has(s.scene.sources, w[1]) {
+    var said = ""
+    if has(s.vals, w[4]) { said = str(s.vals[w[4]]) }
+    if trim(said) == "" { return s }
+    let src = s.scene.sources[w[1]]
+    let h = net_open(src.port)
+    if h == null {
+      s.vals.status = "nothing answers on 127.0.0.1:" + str(src.port)
+      return s
+    }
+    var body = {}
+    body[w[3]] = said
+    let b = json(body)
+    net_send(h, "POST " + w[2] + " HTTP/1.0\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: " + str(byte_len(b)) + "\r\n\r\n" + b)
+    var row = {}
+    if has(src, "defaults") { for k in keys(src.defaults) { row[k] = src.defaults[k] } }
+    row[w[3]] = said
+    row.wait = "thinking..."
+    s.pending = push(s.pending, { h: h, buf: "", source: w[1], row: row })
+    s.vals[w[4]] = ""
+    s.scroll = {}
+    if has(s.data, w[1]) { s.data[w[1]] = push(s.data[w[1]], row) } else { s.data[w[1]] = [row] }
+    return s
   }
   if w[0] == "post" and len(w) == 3 and has(s.scene.sources, w[1]) {
     let r = http.call(s.scene.sources[w[1]].port, "POST", w[2], "\{\"by\":\"person\"\}")
@@ -138,7 +182,7 @@ if not first.ok {
   eprint("egx-play: " + first.why)
   exit(1)
 }
-var st = { scene: first.scene, text: first.text, data: {}, vals: { status: "" }, hover: "", confirm: "", scroll: {}, ticks: 0 }
+var st = { scene: first.scene, text: first.text, data: {}, vals: { status: "" }, hover: "", confirm: "", scroll: {}, ticks: 0, pending: [] }
 st = read_all(st)
 if st.vals.status == "" { st.vals.status = "playing " + path }
 if shot != "" {
@@ -168,6 +212,32 @@ while open {
         st = read_all(st)
       } else { st.vals.status = "not drawn, the last good scene stays: " + r.why }
       redraw = true
+    }
+    if len(st.pending) > 0 {                                     // answers on their way: read what has arrived, never wait
+      var still = []
+      var done = []
+      for p in st.pending {
+        var q = clone(p)
+        var reading = true
+        var closed = false
+        while reading {
+          let got = net_poll(q.h)
+          if got == null { reading = false }
+          else if got == "" {
+            reading = false
+            closed = true
+          } else { q.buf = q.buf + got }
+        }
+        if closed {
+          net_close(q.h)
+          done = push(done, q.source)
+        } else { still = push(still, q) }
+      }
+      st.pending = still
+      for name in done {
+        st = read_source(st, name)
+        redraw = true
+      }
     }
     if has(st.scene, "sources") {
       for name in keys(st.scene.sources) {
@@ -199,11 +269,27 @@ while open {
       st.vals.status = "not done"
       redraw = true
     }
+  } else if what == "key" {
+    var input = null
+    for x in items_now(st, surface.width(), surface.height()) { if input == null and has(x, "input") { input = x } }
+    if input != null {
+      let k = surface_key()
+      var v = ""
+      if has(st.vals, input.input) { v = str(st.vals[input.input]) }
+      if k == 13 {
+        st = act(st, input)
+      } else if k == 8 {
+        if len(v) > 0 { st.vals[input.input] = slice(v, 0, len(v) - 1) }
+      } else if k >= 32 and k < 127 {
+        st.vals[input.input] = v + utf8(bytes([k]))
+      }
+      redraw = true
+    }
   } else if what == "wheel" {
     let it = hit(items_now(st, surface.width(), surface.height()), surface_x(), surface_y(), fn(x) = has(x, "list"))
     if it != null {
-      let to = min(max(0, it.rows - it.fits), max(0, it.first - surface_key() * 3))
-      if to != it.first {
+      let to = min(it.scroll_max, max(0, it.scroll_now + surface_key() * 3 * it.scroll_dir))
+      if to != it.scroll_now {
         st.scroll[it.id] = to
         redraw = true
       }

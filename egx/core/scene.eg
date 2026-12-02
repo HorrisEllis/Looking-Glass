@@ -22,15 +22,18 @@
 // A number or color anywhere above may be an expression over the scene's variables (vars.eg).
 use "./color.eg" as col
 use "./vars.eg" as vr
+use "./text.eg" as tx
 
-let TYPES = ["rect", "group", "text", "button", "list"]
+let TYPES = ["rect", "group", "text", "button", "list", "input"]
 let ELEMENT_KEYS = ["id", "type", "x", "y", "w", "h", "grow", "opacity", "layout", "children", "maps", "radius", "fill", "border", "shadow",
-  "text", "color", "size", "center", "label", "on", "confirm", "hover_fill", "each", "row", "when"]
+  "text", "color", "size", "center", "label", "on", "confirm", "hover_fill", "each", "row", "when", "wrap", "line", "end", "name",
+  "placeholder", "from"]
 let GROUP_REFUSED = ["radius", "fill", "border", "shadow", "opacity"]
 let SCENE_KEYS = ["egx", "size", "background", "vars", "root", "sources"]
-let TEXT_ONLY = ["text", "center"]
-let BUTTON_ONLY = ["label", "on", "confirm", "hover_fill"]
-let LIST_ONLY = ["each", "row"]
+let TEXT_ONLY = ["text", "center", "wrap", "line", "end"]
+let BUTTON_ONLY = ["label", "confirm", "hover_fill"]
+let INPUT_ONLY = ["name", "placeholder"]
+let LIST_ONLY = ["each", "row", "from"]
 let MAX_PIXELS = 16777216                          // the framebuffer's limit (fb.init)
 let ALIGNS = ["start", "center", "end", "stretch"]
 let ALIGN_LIST = join(ALIGNS, ", ")
@@ -135,7 +138,9 @@ fn element_errors(el, path, is_root, parent_layout, under_parent) {
     if has(el, k) { errs = errs + num_errors(el[k], "{path}.{k}", -65536, 65536) }
   }
   for k in ["w", "h"] {
-    if has(el, k) { errs = errs + num_errors(el[k], "{path}.{k}", 0, 65536) }
+    if has(el, k) and el[k] == "auto" {
+      if not is_root and parent_layout == null { errs = errs + ["{path}.{k}: \"auto\" needs a parent with a layout"] }
+    } else if has(el, k) { errs = errs + num_errors(el[k], "{path}.{k}", 0, 65536) }
   }
   if has(el, "opacity") { errs = errs + num_errors(el.opacity, "{path}.opacity", 0, 255) }
   if has(el, "radius") { errs = errs + num_errors(el.radius, "{path}.radius", 0, 65536) }
@@ -190,11 +195,21 @@ fn lg2_errors(el, path) {
   let t = el.type
   for k in TEXT_ONLY { if has(el, k) and t != "text" { errs = errs + ["{path}.{k}: only a text has {k}"] } }
   for k in BUTTON_ONLY { if has(el, k) and t != "button" { errs = errs + ["{path}.{k}: only a button has {k}"] } }
+  for k in INPUT_ONLY { if has(el, k) and t != "input" { errs = errs + ["{path}.{k}: only an input has {k}"] } }
+  if has(el, "on") and not (t == "button" or t == "input") { errs = errs + ["{path}.on: only a button or an input has on"] }
+  if t == "input" {
+    if not has(el, "name") or type_of(el.name) != "string" or len(el.name) == 0 { errs = errs + ["{path}: an input needs \"name\", the value it types into"] }
+    if not has(el, "on") or type_of(el.on) != "string" { errs = errs + ["{path}: an input needs \"on\", the action Enter asks for"] }
+    if has(el, "placeholder") and type_of(el.placeholder) != "string" { errs = errs + ["{path}.placeholder: a string"] }
+  }
   for k in LIST_ONLY { if has(el, k) and t != "list" { errs = errs + ["{path}.{k}: only a list has {k}"] } }
-  if (has(el, "color") or has(el, "size")) and not (t == "text" or t == "button") { errs = errs + ["{path}: only a text or a button has color and size"] }
+  if (has(el, "color") or has(el, "size")) and not (t == "text" or t == "button" or t == "input") { errs = errs + ["{path}: only a text, button or input has color and size"] }
   if t == "text" {
     if not has(el, "text") or type_of(el.text) != "string" { errs = errs + ["{path}: a text needs \"text\", a string"] }
     if has(el, "center") and type_of(el.center) != "bool" { errs = errs + ["{path}.center: true or false"] }
+    if has(el, "end") and type_of(el.end) != "bool" { errs = errs + ["{path}.end: true or false"] }
+    if has(el, "wrap") and type_of(el.wrap) != "bool" { errs = errs + ["{path}.wrap: true or false"] }
+    if has(el, "line") { errs = errs + num_errors(el.line, "{path}.line", 1, 256) }
   }
   if t == "button" {
     if not has(el, "label") or type_of(el.label) != "string" { errs = errs + ["{path}: a button needs \"label\", a string"] }
@@ -202,20 +217,24 @@ fn lg2_errors(el, path) {
     if has(el, "confirm") and type_of(el.confirm) != "string" { errs = errs + ["{path}.confirm: a string, asked before the action"] }
     if has(el, "hover_fill") { errs = errs + color_errors(el.hover_fill, "{path}.hover_fill") }
   }
-  if t == "text" or t == "button" {
+  if t == "text" or t == "button" or t == "input" {
     if has(el, "color") { errs = errs + color_errors(el.color, "{path}.color") }
     if has(el, "size") { errs = errs + num_errors(el.size, "{path}.size", 1, 8) }
   }
   if t == "list" {
     if not has(el, "each") or type_of(el.each) != "string" { errs = errs + ["{path}: a list needs \"each\", the name of the data it repeats over"] }
-    if not has(el, "row") { errs = errs + ["{path}: a list needs \"row\", each row's height"] } else { errs = errs + num_errors(el.row, "{path}.row", 1, 4096) }
+    if not has(el, "row") { errs = errs + ["{path}: a list needs \"row\", each row's height (or \"auto\": each row as tall as it needs)"] }
+    else if el.row != "auto" { errs = errs + num_errors(el.row, "{path}.row", 1, 4096) }
+    if has(el, "from") and not (el.from == "start" or el.from == "end") { errs = errs + ["{path}.from: \"start\" or \"end\" (the newest row last, kept in view)"] }
     if not has(el, "children") { errs = errs + ["{path}: a list needs children (one row's template)"] }
   }
   if has(el, "when") {
     let w = el.when
-    if type_of(w) != "map" or not has(w, "field") or not has(w, "in") or type_of(w.field) != "string" or type_of(w["in"]) != "list" {
-      errs = errs + ["{path}.when: a map with field (a string) and in (a list of values)"]
-    } else { errs = errs + unknown_keys(w, ["field", "in"], "{path}.when") }
+    var key = "in"
+    if type_of(w) == "map" and has(w, "not_in") { key = "not_in" }
+    if type_of(w) != "map" or not has(w, "field") or not has(w, key) or type_of(w.field) != "string" or type_of(w[key]) != "list" {
+      errs = errs + ["{path}.when: a map with field (a string) and in, or not_in (a list of values)"]
+    } else { errs = errs + unknown_keys(w, ["field", key], "{path}.when") }
   }
   return errs
 }
@@ -309,8 +328,156 @@ fn field_of(name) {
 fn exists(el) {
   if not has(el, "when") { return true }
   let v = field_of(el.when.field)
+  if has(el.when, "not_in") {
+    for x in el.when["not_in"] { if x == v { return false } }
+    return true
+  }
   for x in el.when["in"] { if x == v { return true } }
   return false
+}
+
+// ── LG2b sizes: "auto" is what the content needs (2026-12-02, the chat: a bubble as wide as its words, a turn as tall as its answer) ──
+fn line_of(el, sz, vars, path) {
+  if has(el, "line") { return vr.num_of(el.line, vars, "{path}.line") }
+  return 11 * sz
+}
+
+fn text_lines(el, w, vars, path) {
+  let sz = text_size(el, vars, path)
+  let s = tx.plain(bind(el.text))
+  if has(el, "wrap") and el.wrap { return tx.wrap(s, idiv(w, 6 * sz)) }
+  return [s]
+}
+
+fn lay_of(el) {
+  if has(el, "layout") and type_of(el.layout) == "map" { return el.layout }
+  return null
+}
+
+fn lay_num(lay, k, vars, path) {
+  if lay != null and has(lay, k) { return vr.num_of(lay[k], vars, "{path}.layout.{k}") }
+  return 0
+}
+
+/** the main-axis size of each child: fixed first, then auto (what it needs of what is left), then grow shares the rest */
+fn sizes_along(kids, inner_main, inner_cross, spacing, main_key, vars, path) {
+  let n = len(kids)
+  var main = []
+  var weight = []
+  var auto = []
+  var fixed = 0
+  var total_w = 0
+  var last_grow = -1
+  for i, k in kids {
+    let kp = "{path}/{k.id}"
+    if has(k, "grow") {
+      let g = vr.num_of(k.grow, vars, "{kp}.grow")
+      if g < 1 { raise("{kp}.grow: {g} is below 1") }
+      main = push(main, 0)
+      weight = push(weight, g)
+      auto = push(auto, false)
+      total_w += g
+      last_grow = i
+    } else if has(k, main_key) and k[main_key] == "auto" {
+      main = push(main, 0)
+      weight = push(weight, 0)
+      auto = push(auto, true)
+    } else {
+      let m = ranged(vr.num_of(k[main_key], vars, "{kp}.{main_key}"), 0, 65536, "{kp}.{main_key}")
+      main = push(main, m)
+      weight = push(weight, 0)
+      auto = push(auto, false)
+      fixed += m
+    }
+  }
+  var left = inner_main - fixed - spacing * max(n - 1, 0)
+  for i, k in kids {
+    if auto[i] {
+      let kp = "{path}/{k.id}"
+      var m = 0
+      if main_key == "w" { m = natural_w(k, max(left, 0), vars, kp) } else { m = auto_h(k, inner_cross, vars, kp) }
+      main[i] = m
+      left = left - m
+    }
+  }
+  var free = max(left, 0)
+  var given = 0
+  for i in 0..n {
+    if weight[i] > 0 {
+      var share = idiv(free * weight[i], total_w)
+      if i == last_grow { share = free - given }
+      main[i] = share
+      given += share
+    }
+  }
+  return main
+}
+
+/** how tall el needs to be at width w */
+fn auto_h(el, w, vars, path) {
+  if not exists(el) { return 0 }
+  if has(el, "h") and el.h != "auto" { return vr.num_of(el.h, vars, "{path}.h") }
+  let t = el.type
+  if t == "text" {
+    let sz = text_size(el, vars, path)
+    if has(el, "wrap") and el.wrap { return len(text_lines(el, w, vars, path)) * line_of(el, sz, vars, path) }
+    return line_of(el, sz, vars, path)
+  }
+  if t == "button" or t == "input" { return 11 * text_size(el, vars, path) + 12 }
+  if not has(el, "children") { return 0 }
+  let lay = lay_of(el)
+  let kids = filter(el.children, fn(k) = exists(k))
+  if len(kids) == 0 { return 0 }
+  let pad = lay_num(lay, "pad", vars, path)
+  let gp = lay_num(lay, "gap", vars, path)
+  if lay == null {
+    var most = 0
+    for k in kids { most = max(most, vr.num_of(k.y, vars, "{path}/{k.id}.y") + vr.num_of(k.h, vars, "{path}/{k.id}.h")) }
+    return most
+  }
+  let iw = max(w - 2 * pad, 0)
+  if lay.dir == "col" {
+    var sum = 0
+    for k in kids { if not has(k, "grow") { sum += auto_h(k, iw, vars, "{path}/{k.id}") } }
+    return sum + gp * (len(kids) - 1) + 2 * pad
+  }
+  let ws = sizes_along(kids, iw, 0, gp, "w", vars, path)
+  var most = 0
+  for i, k in kids {
+    if has(k, "h") and k.h != "auto" { most = max(most, vr.num_of(k.h, vars, "{path}/{k.id}.h")) }
+    else { most = max(most, auto_h(k, ws[i], vars, "{path}/{k.id}")) }
+  }
+  return most + 2 * pad
+}
+
+/** how wide el needs to be, at most maxw */
+fn natural_w(el, maxw, vars, path) {
+  if not exists(el) { return 0 }
+  if has(el, "w") and el.w != "auto" { return vr.num_of(el.w, vars, "{path}.w") }
+  let t = el.type
+  if t == "text" {
+    let sz = text_size(el, vars, path)
+    var most = 0
+    for ln in text_lines(el, maxw, vars, path) { most = max(most, len(ln) * 6 * sz) }
+    return min(most, maxw)
+  }
+  if t == "button" { return min(maxw, len(bind(el.label)) * 6 * text_size(el, vars, path) + 24) }
+  if not has(el, "children") { return 0 }
+  let lay = lay_of(el)
+  if lay == null { return 0 }
+  let kids = filter(el.children, fn(k) = exists(k))
+  let pad = lay_num(lay, "pad", vars, path)
+  let gp = lay_num(lay, "gap", vars, path)
+  let inner = max(maxw - 2 * pad, 0)
+  var sum = 0
+  var most = 0
+  for k in kids {
+    let kw = natural_w(k, inner, vars, "{path}/{k.id}")
+    sum += kw
+    most = max(most, kw)
+  }
+  if lay.dir == "row" { return min(maxw, sum + gp * max(len(kids) - 1, 0) + 2 * pad) }
+  return min(maxw, most + 2 * pad)
 }
 
 fn text_size(el, vars, path) {
@@ -378,7 +545,7 @@ fn make_group_item(el, x, y, w, h) {
   return { type: "group", id: el.id, x: x, y: y, w: w, h: h, maps: maps }
 }
 
-/** place the children of a laid-out element: fixed sizes first, then the free space shared by weight, the last grower taking the
+/** place the children of a laid-out element: fixed sizes first, then auto (LG2b), then the free space shared by weight, the last grower taking the
  *  remainder so the sizes add up exactly. Children larger than the box overflow it; nothing clips yet (STATUS.md, "Not done"). */
 fn lay_children(el, x, y, w, h, vars, path) {
   let lay = el.layout
@@ -405,43 +572,16 @@ fn lay_children(el, x, y, w, h, vars, path) {
     main_key = "h"
     cross_key = "w"
   }
-  var main = []                                            // the main-axis size of each child, or null while it still has to grow
-  var weight = []
-  var fixed = 0
-  var total_w = 0
-  var last_grow = -1
-  for i, k in kids {
-    let kp = "{path}/{k.id}"
-    if has(k, "grow") {
-      let g = vr.num_of(k.grow, vars, "{kp}.grow")
-      if g < 1 { raise("{kp}.grow: {g} is below 1") }
-      main = push(main, null)
-      weight = push(weight, g)
-      total_w += g
-      last_grow = i
-    } else {
-      let m = ranged(vr.num_of(k[main_key], vars, "{kp}.{main_key}"), 0, 65536, "{kp}.{main_key}")
-      main = push(main, m)
-      weight = push(weight, 0)
-      fixed += m
-    }
-  }
-  var free = inner_main - fixed - spacing * max(n - 1, 0)
-  if free < 0 { free = 0 }
-  var given = 0
-  for i in 0..n {
-    if main[i] == null {
-      var share = idiv(free * weight[i], total_w)
-      if i == last_grow { share = free - given }
-      main[i] = share
-      given += share
-    }
-  }
+  let main = sizes_along(kids, inner_main, inner_cross, spacing, main_key, vars, path)
   var cursor = 0
   for i, k in kids {
     let kp = "{path}/{k.id}"
     var cs = inner_cross                                   // the cross-axis size
-    if align != "stretch" { cs = ranged(vr.num_of(k[cross_key], vars, "{kp}.{cross_key}"), 0, 65536, "{kp}.{cross_key}") }
+    if align != "stretch" {
+      if k[cross_key] == "auto" {
+        if cross_key == "h" { cs = auto_h(k, main[i], vars, kp) } else { cs = natural_w(k, inner_cross, vars, kp) }
+      } else { cs = ranged(vr.num_of(k[cross_key], vars, "{kp}.{cross_key}"), 0, 65536, "{kp}.{cross_key}") }
+    }
     var off = 0
     if align == "center" { off = idiv(inner_cross - cs, 2) }
     if align == "end" { off = inner_cross - cs }
@@ -457,10 +597,14 @@ fn place(el, x, y, w, h, vars, path) {
   if not exists(el) { return null }
   if el.type == "rect" { put_item(make_item(el, x, y, w, h, vars, path)) }
   else if el.type == "text" {
-    put_item({ type: "text", id: el.id + row_suffix(), x: x, y: y, w: w, h: h, text: bind(el.text), c: text_color(el, vars, path),
-               scale: text_size(el, vars, path), center: has(el, "center") and el.center, maps: null })
+    let sz = text_size(el, vars, path)
+    var lines = null
+    if has(el, "wrap") and el.wrap { lines = text_lines(el, w, vars, path) }
+    put_item({ type: "text", id: el.id + row_suffix(), x: x, y: y, w: w, h: h, text: tx.plain(bind(el.text)), c: text_color(el, vars, path),
+               scale: sz, center: has(el, "center") and el.center, end: has(el, "end") and el.end, lines: lines,
+               line: line_of(el, sz, vars, path), maps: null })
     return null
-  } else if el.type == "button" { return place_button(el, x, y, w, h, vars, path) }
+  } else if el.type == "input" { return place_input(el, x, y, w, h, vars, path) } else if el.type == "button" { return place_button(el, x, y, w, h, vars, path) }
   else if el.type == "list" { return place_list(el, x, y, w, h, vars, path) }
   else { put_item(make_group_item(el, x, y, w, h)) }
   if has(el, "children") {
@@ -506,15 +650,111 @@ fn place_button(el, x, y, w, h, vars, path) {
   return null
 }
 
+/** an input: its box, what has been typed (the host's value of its name; the tail that fits), else its placeholder, and the caret */
+fn place_input(el, x, y, w, h, vars, path) {
+  let id = el.id + row_suffix()
+  var it = make_item(el, x, y, w, h, vars, path)
+  it.id = id
+  it.input = el.name
+  it.on = bind(el.on)
+  put_item(it)
+  let sz = text_size(el, vars, path)
+  var v = ""
+  if has(ctx.vals, el.name) { v = tx.plain(str(ctx.vals[el.name])) }
+  let fits = max(idiv(w - 28, 6 * sz) - 1, 1)
+  if len(v) > fits { v = slice(v, len(v) - fits, len(v)) }
+  var shown = v
+  var c = text_color(el, vars, path)
+  if v == "" and has(el, "placeholder") {
+    shown = tx.plain(el.placeholder)
+    c = 0x6e7290
+  }
+  put_item({ type: "text", id: id + ".text", x: x + 14, y: y, w: max(w - 28, 0), h: h, text: shown, c: c, scale: sz, center: false, end: false,
+             lines: null, line: 11 * sz, maps: null })
+  put_item({ type: "rect", id: id + ".caret", x: x + 14 + len(v) * 6 * sz, y: y + idiv(h - 8 * sz, 2), w: 2, h: 8 * sz, radius: 0, opacity: 255,
+             fill: { kind: "solid", c: 0xeeeeff, a: 255 }, border: null, shadow: null, maps: null })
+  return null
+}
+
+/** one row of a list as a group: its fields bound while it is measured and placed */
+fn row_group(el, lay) = { id: el.id + ".row", type: "group", layout: lay, children: el.children }
+
+fn row_of(src, k) {
+  var r = {}
+  if type_of(src) == "map" { for f in keys(src) { r[f] = src[f] } } else { r.value = src }
+  r["#"] = k
+  return r
+}
+
+/** a list whose rows are as tall as they need (row "auto"); from "end" keeps the newest in view, the wheel reaching back */
+fn place_auto_list(el, x, y, w, h, rows, lay, vars, path) {
+  let saved = row
+  let g = row_group(el, lay)
+  let n = len(rows)
+  var hidden = 0
+  if has(ctx.scroll, el.id) { hidden = ctx.scroll[el.id] }
+  let from_end = has(el, "from") and el.from == "end"
+  var first = 0
+  var last = n - 1
+  var heights = {}
+  if from_end {
+    hidden = min(hidden, max(n - 1, 0))
+    last = n - 1 - hidden
+    first = last + 1
+    var used = 0
+    var k = last
+    var room = true
+    while k >= 0 and room {
+      row = row_of(rows[k], k)
+      let rh = auto_h(g, w, vars, "{path}#{k}")
+      if used + rh <= h or k == last {
+        heights[str(k)] = rh
+        used += rh
+        first = k
+        k = k - 1
+      } else { room = false }
+    }
+    var top = y
+    if used > h or hidden > 0 or first > 0 { top = y + h - used }
+    put_item({ type: "group", id: el.id, x: x, y: y, w: w, h: h, maps: null, list: true, scroll_now: hidden, scroll_max: max(n - 1, 0), scroll_dir: 1 })
+    var at = top
+    for i in first..(last + 1) {
+      row = row_of(rows[i], i)
+      place(g, x, at, w, heights[str(i)], vars, "{path}#{i}")
+      at += heights[str(i)]
+    }
+  } else {
+    first = min(hidden, max(n - 1, 0))
+    put_item({ type: "group", id: el.id, x: x, y: y, w: w, h: h, maps: null, list: true, scroll_now: first, scroll_max: max(n - 1, 0), scroll_dir: -1 })
+    var at = y
+    var k = first
+    while k < n and at < y + h {
+      row = row_of(rows[k], k)
+      let rh = auto_h(g, w, vars, "{path}#{k}")
+      if at + rh <= y + h { place(g, x, at, w, rh, vars, "{path}#{k}") }
+      at += rh
+      k = k + 1
+    }
+  }
+  row = saved
+  return null
+}
+
 /** a list: as many of the data's rows as fit, from its scroll, each placed as its template in a row's box */
 fn place_list(el, x, y, w, h, vars, path) {
   var rows = []
   if has(ctx.data, el.each) { rows = ctx.data[el.each] }
+  if el.row == "auto" {
+    var alay = { dir: "col" }
+    if has(el, "layout") { alay = el.layout }
+    return place_auto_list(el, x, y, w, h, rows, alay, vars, path)
+  }
   let rh = ranged(vr.num_of(el.row, vars, "{path}.row"), 1, 4096, "{path}.row")
   let fits = idiv(h, rh)
   var first = 0
   if has(ctx.scroll, el.id) { first = min(ctx.scroll[el.id], max(0, len(rows) - fits)) }
-  put_item({ type: "group", id: el.id, x: x, y: y, w: w, h: h, maps: null, list: true, rows: len(rows), fits: fits, first: first })
+  put_item({ type: "group", id: el.id, x: x, y: y, w: w, h: h, maps: null, list: true, rows: len(rows), fits: fits, first: first,
+             scroll_now: first, scroll_max: max(0, len(rows) - fits), scroll_dir: -1 })
   var lay = { dir: "row" }
   if has(el, "layout") { lay = el.layout }
   let saved = row
