@@ -1,0 +1,31 @@
+// egx/core/text.eg — text into the framebuffer, from egx/core/font.eg, each font pixel a scale × scale block. Native subset: yes.
+// 2026-12-02, the demo (cos-ui): his "nothing exists until proven. like need the electron replacement."
+use "./font.eg" as font
+use "./fb.eg" as fb
+
+/** the width in pixels the text takes at this scale */
+fn width(s, scale) = byte_len(s) * font.CELL_W * scale
+
+/** s drawn with its top-left at (x, y) in colour c (0xRRGGBB); clipped to the framebuffer */
+fn draw(x, y, s, c, scale) {
+  let b = bytes(s)
+  let n = byte_len(s)
+  for i in 0..n {
+    let rows = font.glyph(b[i])
+    let gx = x + i * font.CELL_W * scale
+    for r in 0..len(rows) {
+      let m = rows[r]
+      if m != 0 {
+        for col in 0..5 {
+          if ((m >> (4 - col)) & 1) == 1 { fb.fill(gx + col * scale, y + r * scale, scale, scale, c) }
+        }
+      }
+    }
+  }
+}
+
+/** s cut to at most n characters, "…" shown as ".." when cut */
+fn fit(s, n) {
+  if len(s) <= n { return s }
+  return slice(s, 0, n - 2) + ".."
+}

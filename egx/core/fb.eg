@@ -28,6 +28,20 @@ fn put(x, y, c) {
   px[y * width + x] = c
 }
 
+/** a solid w × h rectangle at (x, y) in colour c, clipped to the buffer (2026-12-02, the demo's text and buttons) */
+fn fill(x, y, w, h, c) {
+  let x0 = max(x, 0)
+  let y0 = max(y, 0)
+  let x1 = min(x + w, width)
+  let y1 = min(y + h, height)
+  if x0 >= x1 or y0 >= y1 { return null }
+  for yy in y0..y1 {
+    let row = yy * width
+    for xx in x0..x1 { px[row + xx] = c }
+  }
+  return null
+}
+
 /** the pixels as 32-bit BGRX, top row first: what Windows' DIB 32-bpp BI_RGB wants */
 fn to_bgrx() {
   let n = width * height

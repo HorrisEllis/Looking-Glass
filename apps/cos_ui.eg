@@ -1,0 +1,229 @@
+// apps/cos_ui.eg — cos-ui: a COS screen with no Electron and no browser. EGX-M6's first proof (ADDENDUM-2026-12-02).
+// James Brooks, 2026-12-02: "okay i need a demonstation. nothing exists until proven. like need the electron replacement."
+// What it is: one borderless window (the surface door, rt_win.eg), drawn pixel by pixel by EGX (egx/core: fb, font, text), reading and acting
+// on COS through COS's own routes on 127.0.0.1:7799 (egx/host/http.eg over the runtime's localhost sockets). COS is not changed.
+//   - the systems COS manages, each with its state and port (GET /api/cos/systems), read again every two seconds
+//   - Start / Stop on each (POST /api/cos/systems/<name>/start|stop, { "by": "person" }: a click is his act, MG-006); Stop asks once more
+//   - Refresh; the wheel scrolls; the title band drags; the edges resize; × or Escape closes
+// Build: emerge.exe apps/cos_ui.eg --target windows -o build/cos-ui.exe · Picture of the first frame: build/cos-ui.exe --shot frame.bmp
+// Memory: each event is one pass in its own region (regions per gate, his choice 2026-12-02); what a pass hands on is the state below.
+// Not yet (each a phase of EGX's map): the screen from a scene file instead of code (LG2), DPI scale, text input, the other COS screens.
+use "../egx/core/fb.eg" as fb
+use "../egx/core/text.eg" as tx
+use "../egx/host/surface.eg" as surface
+use "../egx/host/http.eg" as http
+use "../egx/core/bmp.eg" as bmp
+
+let PORT = 7799
+let BG = 0x14171d
+let BAND = 0x1d222b
+let ROW_HOVER = 0x232a35
+let INK = 0xe6e9ef
+let DIM = 0x8a93a3
+let UP = 0x3fb950
+let DECLARED = 0x6e7681
+let OTHER = 0xd29922
+let BTN = 0x2d3540
+let BTN_HOVER = 0x3b4656
+let BTN_WARN = 0x8b2a2a
+let TOP = 28                                                    // the title band (the runtime drags it)
+let HEAD = 36                                                   // the summary line under it
+let ROW = 30
+let FOOT = 28
+
+fn rows_from(body) {
+  let j = parse_json(body)
+  var out = []
+  for s in j.systems {
+    var port = ""
+    if s.port != null { port = str(s.port) }
+    out = push(out, { name: s.name, state: str(s.state), port: port })
+  }
+  return out
+}
+
+fn fetch(st) {
+  let r = http.call(PORT, "GET", "/api/cos/systems", null)
+  var s = clone(st)
+  if not r.ok {
+    if r.status == 0 { s.msg = "COS: " + r.why } else { s.msg = "COS answered " + str(r.status) }
+    s.changed = true
+    return s
+  }
+  if r.body != st.raw {
+    s.raw = r.body
+    s.systems = rows_from(r.body)
+    s.changed = true
+  }
+  return s
+}
+
+fn act_of(sv) {
+  if sv == "up" or sv == "starting" or sv == "degraded" { return "stop" }
+  if sv == "declared" or sv == "down" or sv == "stopped" or sv == "failed" or sv == "crashed" { return "start" }
+  return ""
+}
+
+fn visible(h) = max(0, idiv(h - TOP - HEAD - FOOT, ROW))
+
+/** every place a click means something, from the state and the size: the same list draws the screen and answers the click */
+fn regions(st, w, h) {
+  var out = [{ id: "close", x: w - 44, y: 0, w: 44, h: TOP }, { id: "refresh", x: w - 110, y: TOP + 6, w: 96, h: 24 }]
+  let n = visible(h)
+  for i in 0..n {
+    let k = st.scroll + i
+    if k < len(st.systems) {
+      let s = st.systems[k]
+      let a = act_of(s.state)
+      if a != "" { out = push(out, { id: a + ":" + s.name, x: w - 110, y: TOP + HEAD + i * ROW + 4, w: 96, h: ROW - 8 }) }
+    }
+  }
+  return out
+}
+
+fn hit(st, w, h, x, y) {
+  for r in regions(st, w, h) {
+    if x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h { return r.id }
+  }
+  return ""
+}
+
+fn button(r, label, hover, warn) {
+  var c = BTN
+  if hover { c = BTN_HOVER }
+  if warn { c = BTN_WARN }
+  fb.fill(r.x, r.y, r.w, r.h, c)
+  tx.draw(r.x + idiv(r.w - tx.width(label, 2), 2), r.y + idiv(r.h - 14, 2), label, INK, 2)
+}
+
+fn dot_of(sv) {
+  if sv == "up" { return UP }
+  if sv == "declared" { return DECLARED }
+  return OTHER
+}
+
+fn draw(st) {
+  paint(st, surface.width(), surface.height())
+  surface.show()
+}
+
+/** the frame into the framebuffer, w × h; draw() shows it, --shot writes it as a .bmp */
+fn paint(st, w, h) {
+  fb.init(w, h, BG)
+  fb.fill(0, 0, w, TOP, BAND)
+  tx.draw(12, 7, "COS  native, no Electron", INK, 2)
+  var up = 0
+  for s in st.systems { if s.state == "up" { up = up + 1 } }
+  tx.draw(14, TOP + 12, str(len(st.systems)) + " systems   " + str(up) + " up", DIM, 2)
+  let n = visible(h)
+  for i in 0..n {
+    let k = st.scroll + i
+    if k < len(st.systems) {
+      let s = st.systems[k]
+      let y = TOP + HEAD + i * ROW
+      if i % 2 == 1 { fb.fill(0, y, w, ROW, 0x171b22) }
+      fb.fill(16, y + 10, 10, 10, dot_of(s.state))
+      tx.draw(36, y + 8, tx.fit(s.name, 30), INK, 2)
+      tx.draw(w - 340, y + 8, tx.fit(s.state, 9), DIM, 2)
+      tx.draw(w - 210, y + 8, s.port, DIM, 2)
+    }
+  }
+  for r in regions(st, w, h) {
+    let hv = r.id == st.hover
+    if r.id == "close" {
+      var c = BAND
+      if hv { c = BTN_WARN }
+      fb.fill(r.x, r.y, r.w, r.h, c)
+      tx.draw(r.x + 16, r.y + 7, "x", INK, 2)
+    } else if r.id == "refresh" {
+      button(r, "Refresh", hv, false)
+    } else {
+      let parts = split(r.id, ":")
+      var label = "Start"
+      if parts[0] == "stop" { label = "Stop" }
+      let sure = st.confirm == r.id
+      if sure { label = "Sure?" }
+      button(r, label, hv, sure)
+    }
+  }
+  fb.fill(0, h - FOOT, w, FOOT, BAND)
+  tx.draw(12, h - FOOT + 7, tx.fit(st.msg, idiv(w - 24, 12)), DIM, 2)
+}
+
+fn click(st, id) {
+  var s = clone(st)
+  if id == "refresh" {
+    s.raw = ""
+    s.msg = "refreshed"
+    return fetch(s)
+  }
+  let parts = split(id, ":")
+  if len(parts) != 2 { return s }
+  if parts[0] == "stop" and st.confirm != id {
+    s.confirm = id
+    s.msg = "Stop " + parts[1] + "? Click Sure? to stop it."
+    s.changed = true
+    return s
+  }
+  s.confirm = ""
+  let r = http.call(PORT, "POST", "/api/cos/systems/" + parts[1] + "/" + parts[0], "\{\"by\":\"person\"\}")
+  if r.ok { s.msg = parts[0] + " " + parts[1] + ": asked COS, it said yes" }
+  else if r.status == 0 { s.msg = "COS: " + r.why }
+  else { s.msg = parts[0] + " " + parts[1] + ": COS said " + str(r.status) + " " + slice(r.body, 0, 80) }
+  s.raw = ""
+  s.changed = true
+  return fetch(s)
+}
+
+var st = { systems: [], raw: "", msg: "reading COS on 127.0.0.1:" + str(PORT), scroll: 0, hover: "", confirm: "", ticks: 0, changed: false }
+st = fetch(st)
+if len(st.systems) > 0 { st.msg = "COS answered: " + str(len(st.systems)) + " systems" }
+// --shot <file.bmp>: the first frame written as a picture and no window (a check anyone can run, and open)
+let a = args()
+if len(a) == 2 and a[0] == "--shot" {
+  paint(st, 760, 540)
+  write_bytes(a[1], bmp.encode())
+  print("cos-ui: " + st.msg + "; frame written to " + a[1])
+  exit(0)
+}
+surface.open(760, 540)
+var open = true
+let gate = region_begin()
+while open {
+  let what = surface.next()
+  st.changed = false
+  if what == "close" {
+    open = false
+  } else if what == "tick" {
+    st.ticks = st.ticks + 1
+    if st.ticks % 8 == 0 { st = fetch(st) }
+  } else if what == "move" {
+    let id = hit(st, surface.width(), surface.height(), surface_x(), surface_y())
+    if id != st.hover {
+      st.hover = id
+      st.changed = true
+    }
+  } else if what == "down" {
+    let id = hit(st, surface.width(), surface.height(), surface_x(), surface_y())
+    if id == "close" {
+      open = false
+    } else if id != "" {
+      st = click(st, id)
+    } else if st.confirm != "" {
+      st.confirm = ""
+      st.msg = "not stopped"
+      st.changed = true
+    }
+  } else if what == "wheel" {
+    let most = max(0, len(st.systems) - visible(surface.height()))
+    let to = min(most, max(0, st.scroll - surface_key() * 3))
+    if to != st.scroll {
+      st.scroll = to
+      st.changed = true
+    }
+  } else if what == "paint" or what == "resize" {
+    st.changed = true
+  }
+  if open and st.changed { draw(st) }
+  st = region_end(gate, st)
+}

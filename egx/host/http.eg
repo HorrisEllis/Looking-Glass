@@ -1,0 +1,22 @@
+// egx/host/http.eg — one HTTP request to a system on this machine, over the runtime's localhost sockets (net_open … net_close, rt_win.eg).
+// 2026-12-02, the demo: a COS screen reads and acts through COS's own API routes (AXIOMS §5.9: a system is reached through its routes, so
+// either side can be swapped). HTTP/1.0 so the answer is never chunked and ends when the other side closes. Native subset: Windows target.
+
+/** { ok, status, body } — ok false with why when nothing answers on the port */
+fn call(port, method, path, body) {
+  let h = net_open(port)
+  if h == null { return { ok: false, status: 0, body: "", why: "nothing answers on 127.0.0.1:{port}" } }
+  var req = method + " " + path + " HTTP/1.0\r\nHost: 127.0.0.1\r\n"
+  if body != null {
+    req = req + "Content-Type: application/json\r\nContent-Length: " + str(byte_len(body)) + "\r\n"
+  }
+  req = req + "\r\n"
+  if body != null { req = req + body }
+  net_send(h, req)
+  let r = net_recv(h)
+  net_close(h)
+  let parts = split(r, "\r\n\r\n")
+  if len(parts) < 2 { return { ok: false, status: 0, body: "", why: "the answer from :{port} had no head" } }
+  let status = num(slice(parts[0], 9, 12))
+  return { ok: status >= 200 and status < 300, status: status, body: join(drop(parts, 1), "\r\n\r\n"), why: "" }
+}
