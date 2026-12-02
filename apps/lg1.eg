@@ -1,10 +1,18 @@
-// apps/lg1.eg — LG1: a window and one rectangle, from data (PHASEMAP-EMERGE LG1; SPEC v0.3 §4, DECIDED: "one borderless window that draws
-// one rectangle from a data struct"). The scene is data (scenes/rect.eg); the renderer is Looking Glass's (lg/core); the surface is the
-// plumbing layer (lg/host/surface.eg). Build: emerge.exe apps/lg1.eg --target windows -o build/lg1.exe · Escape closes it.
-// Not yet: the scene read from a file at run time (decision D2, the format on disk, is the owner's); DPI scale.
+// apps/lg1.eg — LG1: a window and its scene, from a data file, live (PHASEMAP-EMERGE LG1; SPEC v0.3 §4, DECIDED: "one borderless window that
+// draws one rectangle from a data struct"). The scene is a file (scenes/*.scene, lg/host/scenefile.eg, D2); the renderer is Looking Glass's
+// (lg/core); the surface is the plumbing layer (lg/host/surface.eg).
+// James Brooks, 2026-12-02: "the editor can edit the ui in realtime. lets get it built". Live: on the surface's tick (four times a second) the
+// file is read again; when it changed and is a valid scene, the frame is drawn from it at once. A file that is not a valid scene is never
+// shown: the last good one stays on screen and the reason is printed (so a half-typed edit never breaks the window).
+// Build: emerge.exe apps/lg1.eg --target windows -o build/lg1.exe · Run: build/lg1.exe [scene file] (scenes/rect.scene by default)
+// Memory (EG-M0, regions per gate, his choice 2026-12-02): each event is one pass in its own region. What the pass hands on ({scene, text})
+// is kept; everything else it made (the parsed text, the layout, the framebuffer, the BGRX copy) is freed when the pass ends. The mark is the
+// gate's, taken once before the loop, so the last pass's kept copy is freed too (a mark per pass leaked one copy, ~1.9 KB, per event). Module state set
+// inside a pass (fb's pixels, scene.eg's items) is rebuilt by the next draw before it is read, so nothing after the pass reads freed memory.
+// Not yet: DPI scale; the editor that writes the file (LG-E0). The scene compiled in (scenes/rect.eg) is kept for the tests' goldens.
 use "../lg/core/render.eg" as rn
 use "../lg/host/surface.eg" as surface
-use "../scenes/rect.eg" as data
+use "../lg/host/scenefile.eg" as sf
 
 /** the scene laid out on a surface of w × h: the data's own, its size the surface's */
 fn on_surface(scene, w, h) {
@@ -13,14 +21,45 @@ fn on_surface(scene, w, h) {
   return s
 }
 
+fn draw(scene) {
+  rn.render(on_surface(scene, surface.width(), surface.height()), {})
+  surface.show()
+}
+
+let a = args()
+var path = "scenes/rect.scene"
+if len(a) > 0 { path = a[0] }
+let first = sf.load(path)
+if not first.ok {
+  eprint("lg1: " + first.why)
+  exit(1)
+}
+var scene = first.scene
+var text = first.text
 surface.open(480, 320)
 var open = true
+let gate = region_begin()                                       // the gate's mark, taken once: every pass ends back here
 while open {
   let what = surface.next()
   if what == "close" {
     open = false
+  } else if what == "tick" {
+    let t = sf.read_text(path)
+    if t != null and t != text {
+      text = t
+      let r = sf.parse(t)
+      if r.ok {
+        scene = r.scene
+        draw(scene)
+        print("lg1: " + path + " changed: drawn")
+      } else {
+        eprint("lg1: " + path + " changed but is not a valid scene, the last good one stays: " + r.why)
+      }
+    }
   } else {
-    rn.render(on_surface(data.scene, surface.width(), surface.height()), {})
-    surface.show()
+    draw(scene)
   }
+  let kept = region_end(gate, { scene: scene, text: text })
+  scene = kept.scene
+  text = kept.text
 }

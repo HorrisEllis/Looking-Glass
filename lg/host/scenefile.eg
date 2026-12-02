@@ -1,0 +1,37 @@
+// lg/host/scenefile.eg — a scene read from a file at run time (decision D2, the scene format on disk; LG1's exit test).
+// James Brooks, 2026-12-02: "like this is to replace the way you make a ui. each element can be a compartment, each layer gated. like this is
+// ours to make powerful. this is something new. invented. like the editor can edit the ui in realtime. lets get it built"
+// The format: a .scene file is a node file in its JSON form (Nexus's node law: data and options outside the code; JSON is valid YAML, so Nexus
+// reads it too), holding exactly the typed data scene.eg defines (SPEC §2.1). Emerge reads it with its own parse_json; no embedded interpreter.
+// A file that cannot be read, or holds a scene scene.eg refuses, is never shown: the caller keeps the last good scene and says why.
+// Native subset: yes.
+//   read_text(path) → the file's text, or null when there is none
+//   parse(text)     → { ok, scene, why }    ok only for a scene scene.validate finds no problem in
+//   load(path)      → { ok, scene, why, text }
+use "../core/scene.eg" as sc
+
+fn read_text(path) {
+  if not path_exists(path) { return null }
+  return read_file(path)
+}
+
+fn parse(text) {
+  var s = null
+  try {
+    s = parse_json(text)
+  } else e {
+    return { ok: false, scene: null, why: "the scene file is not readable data: " + str(e.message) }
+  }
+  if type_of(s) != "map" { return { ok: false, scene: null, why: "a scene file holds one scene (a map), got " + type_of(s) } }
+  let errs = sc.validate(s)
+  if len(errs) > 0 { return { ok: false, scene: null, why: join(map(errs, fn(x) = str(x)), "; ") } }
+  return { ok: true, scene: s, why: "" }
+}
+
+fn load(path) {
+  let t = read_text(path)
+  if t == null { return { ok: false, scene: null, why: "no scene file at " + path, text: null } }
+  var r = parse(t)
+  r.text = t
+  return r
+}

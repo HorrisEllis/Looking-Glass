@@ -1,0 +1,1 @@
+{"lg":1,"size":{"w":64,"h":48},"background":[16,20,28],"vars":{"accent":[64,160,255]},"root":{"id":"root","type":"group","children":[{"id":"box","type":"rect","x":8,"y":8,"w":48,"h":32,"radius":8,"fill":{"var":"accent"},"border":{"width":2,"color":[255,255,255]}}]}}
