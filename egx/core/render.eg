@@ -1,4 +1,4 @@
-// lg/core/render.eg — one scene in, one framebuffer out: check → flatten → clear to the background → paint. Native subset: yes.
+// egx/core/render.eg — one scene in, one framebuffer out: check → flatten → clear to the background → paint. Native subset: yes.
 // This is LG1's software half (README: "one rectangle from data"). No window yet: the result is in fb.eg, and bmp.encode() turns it
 // into a file anyone can open.
 use "./color.eg" as col

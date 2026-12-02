@@ -1,4 +1,4 @@
-// lg/core/mem.eg — lists of a known length. Native subset: yes. Uses only list concatenation, so it needs nothing the other core
+// egx/core/mem.eg — lists of a known length. Native subset: yes. Uses only list concatenation, so it needs nothing the other core
 // modules do not already use. Built by doubling: the cost is about n element copies in total, not n pushes that each copy the list.
 
 /** a list of n copies of v. n must be a whole number >= 0. */

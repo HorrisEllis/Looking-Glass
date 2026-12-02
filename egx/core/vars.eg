@@ -1,4 +1,4 @@
-// lg/core/vars.eg — variables and the tiny expression set (SPEC §2.6, PHASEMAP phase 2). Native subset: yes.
+// egx/core/vars.eg — variables and the tiny expression set (SPEC §2.6, PHASEMAP phase 2). Native subset: yes.
 // A variable is a named value: a whole number, a string, a bool, or a list (a color). Any property of an element is a literal or an
 // expression. There are exactly four expressions, all pure, all integer math (floor division, so every backend agrees):
 //   { var: "name" }                                  the variable's value

@@ -1,6 +1,6 @@
 // scenes/panel.eg — a laid-out scene: a column with a header, a body that grows, and a footer row; gradient, shadow, a variable.
 let scene = {
-  lg: 1,
+  egx: 1,
   size: { w: 160, h: 120 },
   background: [10, 12, 18],
   vars: { accent: [64, 160, 255], level: 50 },

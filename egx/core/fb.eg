@@ -1,4 +1,4 @@
-// lg/core/fb.eg — the framebuffer: width × height pixels, each a packed 0xRRGGBB int, in one list. It is this module's own state
+// egx/core/fb.eg — the framebuffer: width × height pixels, each a packed 0xRRGGBB int, in one list. It is this module's own state
 // (an Emerge list can only be changed through a var, so the buffer lives here and is changed by the fns below). Native subset: yes.
 
 use "./mem.eg" as mem

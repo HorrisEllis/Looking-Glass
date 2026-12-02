@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Looking Glass cross-check oracle — NOT part of the product, NOT the implementation.
+EmergentGraphics (formerly Looking Glass) cross-check oracle — NOT part of the product, NOT the implementation.
 
-The product is Emerge (lg/core/*.eg). This file is an independent re-statement of the same integer math in Python, so the
+The product is Emerge (egx/core/*.eg). This file is an independent re-statement of the same integer math in Python, so the
 golden values in tests/ come from a second implementation instead of from the code under test. It exists because no Emerge
 toolchain was available when the golden values were made; once `eg` runs tests/core.eg, that run is the real evidence, and this
 file is only the thing it is compared with.
@@ -255,11 +255,11 @@ def render(scene, overrides=None):
     return fb, items
 
 # ── the two scenes in scenes/*.eg, restated as dicts ─────────────────────────
-RECT = {"lg": 1, "size": {"w": 64, "h": 48}, "background": [16, 20, 28], "vars": {"accent": [64, 160, 255]},
+RECT = {"egx": 1, "size": {"w": 64, "h": 48}, "background": [16, 20, 28], "vars": {"accent": [64, 160, 255]},
         "root": {"id": "root", "type": "group", "children": [
             {"id": "box", "type": "rect", "x": 8, "y": 8, "w": 48, "h": 32, "radius": 8, "fill": {"var": "accent"},
              "border": {"width": 2, "color": [255, 255, 255]}}]}}
-PANEL = {"lg": 1, "size": {"w": 160, "h": 120}, "background": [10, 12, 18], "vars": {"accent": [64, 160, 255], "level": 50},
+PANEL = {"egx": 1, "size": {"w": 160, "h": 120}, "background": [10, 12, 18], "vars": {"accent": [64, 160, 255], "level": 50},
          "root": {"id": "root", "type": "group", "layout": {"dir": "col", "gap": 6, "pad": 8, "align": "stretch"}, "children": [
              {"id": "header", "type": "rect", "h": 20, "radius": 6, "fill": {"gradient": {"from": [30, 40, 70], "to": {"var": "accent"}, "dir": "h"}}},
              {"id": "body", "type": "rect", "grow": 1, "radius": 6, "fill": [24, 28, 40], "border": {"width": 1, "color": [70, 80, 110]},

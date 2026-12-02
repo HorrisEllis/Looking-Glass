@@ -1,4 +1,4 @@
-// lg/core/bmp.eg — the framebuffer as a 24-bit .bmp file: a frame anyone can open, and a stable thing to hash. Native subset: yes.
+// egx/core/bmp.eg — the framebuffer as a 24-bit .bmp file: a frame anyone can open, and a stable thing to hash. Native subset: yes.
 use "./fb.eg" as fb
 use "./mem.eg" as mem
 

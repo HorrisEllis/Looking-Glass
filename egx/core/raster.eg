@@ -1,4 +1,4 @@
-// lg/core/raster.eg — display items → pixels, in software, with integer math only. Native subset: yes.
+// egx/core/raster.eg — display items → pixels, in software, with integer math only. Native subset: yes.
 // A shape is a signed distance field (geom.sd_round_box, 1/16 px). Coverage is a one-pixel ramp centred on the edge, so edges are
 // smooth at any size with no multisampling. Same items in → the same pixels out, on every backend.
 //

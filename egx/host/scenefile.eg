@@ -1,4 +1,4 @@
-// lg/host/scenefile.eg — a scene read from a file at run time (decision D2, the scene format on disk; LG1's exit test).
+// egx/host/scenefile.eg — a scene read from a file at run time (decision D2, the scene format on disk; LG1's exit test).
 // James Brooks, 2026-12-02: "like this is to replace the way you make a ui. each element can be a compartment, each layer gated. like this is
 // ours to make powerful. this is something new. invented. like the editor can edit the ui in realtime. lets get it built"
 // The format: a .scene file is a node file in its JSON form (Nexus's node law: data and options outside the code; JSON is valid YAML, so Nexus

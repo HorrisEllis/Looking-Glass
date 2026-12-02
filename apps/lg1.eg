@@ -1,6 +1,6 @@
 // apps/lg1.eg — LG1: a window and its scene, from a data file, live (PHASEMAP-EMERGE LG1; SPEC v0.3 §4, DECIDED: "one borderless window that
-// draws one rectangle from a data struct"). The scene is a file (scenes/*.scene, lg/host/scenefile.eg, D2); the renderer is Looking Glass's
-// (lg/core); the surface is the plumbing layer (lg/host/surface.eg).
+// draws one rectangle from a data struct"). The scene is a file (scenes/*.scene, egx/host/scenefile.eg, D2); the renderer is Looking Glass's
+// (egx/core); the surface is the plumbing layer (egx/host/surface.eg).
 // James Brooks, 2026-12-02: "the editor can edit the ui in realtime. lets get it built". Live: on the surface's tick (four times a second) the
 // file is read again; when it changed and is a valid scene, the frame is drawn from it at once. A file that is not a valid scene is never
 // shown: the last good one stays on screen and the reason is printed (so a half-typed edit never breaks the window).
@@ -10,9 +10,9 @@
 // gate's, taken once before the loop, so the last pass's kept copy is freed too (a mark per pass leaked one copy, ~1.9 KB, per event). Module state set
 // inside a pass (fb's pixels, scene.eg's items) is rebuilt by the next draw before it is read, so nothing after the pass reads freed memory.
 // Not yet: DPI scale; the editor that writes the file (LG-E0). The scene compiled in (scenes/rect.eg) is kept for the tests' goldens.
-use "../lg/core/render.eg" as rn
-use "../lg/host/surface.eg" as surface
-use "../lg/host/scenefile.eg" as sf
+use "../egx/core/render.eg" as rn
+use "../egx/host/surface.eg" as surface
+use "../egx/host/scenefile.eg" as sf
 
 /** the scene laid out on a surface of w × h: the data's own, its size the surface's */
 fn on_surface(scene, w, h) {

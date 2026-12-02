@@ -1,4 +1,4 @@
-// lg/core/color.eg — colors as packed integers 0xRRGGBB, and the integer math on them.
+// egx/core/color.eg — colors as packed integers 0xRRGGBB, and the integer math on them.
 // No fractions anywhere: the interpreter and the native compiler must give the same bits. Native subset: yes.
 
 fn pack(r, g, b) = (r << 16) | (g << 8) | b

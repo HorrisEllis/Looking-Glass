@@ -1,16 +1,16 @@
-// tests/core.eg — checks for lg/core. Status: WRITTEN, NOT RUN (no Emerge toolchain was available when it was written; see STATUS.md).
+// tests/core.eg — checks for egx/core. Status: WRITTEN, NOT RUN (no Emerge toolchain was available when it was written; see STATUS.md).
 // It uses only `raise`: a failing check raises and names itself, a clean run ends without raising. `passed` counts the checks made.
-// The golden numbers come from tools/oracle/lg_oracle.py (a second implementation of the same integer math), not from this code.
+// The golden numbers come from tools/oracle/egx_oracle.py (a second implementation of the same integer math), not from this code.
 // Assumptions this file makes about Emerge, to be settled by the first real run: a module's top-level `let` is readable as
 // `module.name`; `idiv` floors; `len` works on bytes; `==`/`!=` compare lists by value; a map literal can be an expression-bodied fn.
-use "../lg/core/geom.eg" as geo
-use "../lg/core/color.eg" as col
-use "../lg/core/vars.eg" as vr
-use "../lg/core/mem.eg" as mem
-use "../lg/core/fb.eg" as fb
-use "../lg/core/bmp.eg" as bmp
-use "../lg/core/scene.eg" as sc
-use "../lg/core/render.eg" as rn
+use "../egx/core/geom.eg" as geo
+use "../egx/core/color.eg" as col
+use "../egx/core/vars.eg" as vr
+use "../egx/core/mem.eg" as mem
+use "../egx/core/fb.eg" as fb
+use "../egx/core/bmp.eg" as bmp
+use "../egx/core/scene.eg" as sc
+use "../egx/core/render.eg" as rn
 use "../scenes/rect.eg" as rect_scene
 use "../scenes/panel.eg" as panel_scene
 
@@ -81,8 +81,8 @@ check_eq("expression check, well formed", len(vr.check({ clamp: { v: 1, lo: 0, h
 check_eq("expression check, missing field", vr.check({ clamp: { v: 1, lo: 0 } }, "t")[0], "t.clamp: missing \"hi\"")
 
 // ── scene validation: hand-traced cases ──────────────────────────────────────
-let tiny = { lg: 1, size: { w: 4, h: 4 }, background: [0, 0, 0] }
-fn with_root(r) = { lg: 1, size: { w: 4, h: 4 }, background: [0, 0, 0], root: r }
+let tiny = { egx: 1, size: { w: 4, h: 4 }, background: [0, 0, 0] }
+fn with_root(r) = { egx: 1, size: { w: 4, h: 4 }, background: [0, 0, 0], root: r }
 
 check_eq("the rect scene is valid", len(sc.validate(rect_scene.scene)), 0)
 check_eq("the panel scene is valid", len(sc.validate(panel_scene.scene)), 0)
@@ -105,14 +105,14 @@ check_eq("a scene with no root is refused", sc.validate(tiny)[0], "scene: missin
 // ── a value that is only known after its expression is computed is still range-checked ──
 var refused = false
 try {
-  rn.render({ lg: 1, size: { w: 8, h: 8 }, background: [0, 0, 0], vars: { r: -1 },
+  rn.render({ egx: 1, size: { w: 8, h: 8 }, background: [0, 0, 0], vars: { r: -1 },
     root: { id: "root", type: "group", children: [ { id: "a", type: "rect", x: 0, y: 0, w: 4, h: 4, radius: { var: "r" }, fill: [255, 255, 255] } ] } }, {})
 } else e { refused = true }
 check_eq("a computed negative radius raises", refused, true)
 
 var bad_bg = false
 try {
-  rn.render({ lg: 1, size: { w: 8, h: 8 }, background: [0, 0, 0, 100], root: { id: "root", type: "group" } }, {})
+  rn.render({ egx: 1, size: { w: 8, h: 8 }, background: [0, 0, 0, 100], root: { id: "root", type: "group" } }, {})
 } else e { bad_bg = true }
 check_eq("a background with alpha raises", bad_bg, true)
 

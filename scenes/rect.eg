@@ -1,6 +1,6 @@
 // scenes/rect.eg — the LG1 scene: one rectangle, from data. A scene is typed data (SPEC §2.1); here it is an Emerge map.
 let scene = {
-  lg: 1,
+  egx: 1,
   size: { w: 64, h: 48 },
   background: [16, 20, 28],
   vars: { accent: [64, 160, 255] },

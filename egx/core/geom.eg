@@ -1,4 +1,4 @@
-// lg/core/geom.eg — integer geometry. Distances are in 1/16 of a pixel (fixed point, 4 bits), so the shapes are signed distance
+// egx/core/geom.eg — integer geometry. Distances are in 1/16 of a pixel (fixed point, 4 bits), so the shapes are signed distance
 // fields with no fractions, and every backend computes the same bits. Native subset: yes.
 
 fn clamp(v, lo, hi) = max(lo, min(v, hi))

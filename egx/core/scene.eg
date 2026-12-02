@@ -1,8 +1,8 @@
-// lg/core/scene.eg — a scene is typed data (no markup). This module checks it, lays it out, and flattens it to display items for
+// egx/core/scene.eg — a scene is typed data (no markup). This module checks it, lays it out, and flattens it to display items for
 // raster.eg. Native subset: yes. Everything is refused by name and path, never guessed: an unknown key, a wrong type, a missing size,
 // a missing or duplicate id, a position the layout would ignore, a value that is out of range once its expression is computed.
 //
-//   { lg: 1, size: { w, h }, background: color, vars: { name: value }, root: element }
+//   { egx: 1, size: { w, h }, background: color, vars: { name: value }, root: element }
 //   element: { id, type: "rect" | "group", x, y, w, h, grow, layout, children, maps,
 //              rect only: opacity: 0..255, radius, fill, border: { width, color }, shadow: { dx, dy, blur, color } }
 //   A group paints nothing and has no opacity of its own (nothing here composites a group yet, so it is refused, not ignored).
@@ -10,7 +10,7 @@
 //   fill:   color | { gradient: { from: color, to: color, dir: "v" | "h" } }
 //   layout: { dir: "col" | "row", gap, pad, align: "start" | "center" | "end" | "stretch" }
 //   maps:   { component: "<id>" } | { primitive: "<name>" } — what this element stands for. The core only checks its shape and
-//           carries it on the item; lg/meta resolves it (the core has no idea what a component is).
+//           carries it on the item; egx/meta resolves it (the core has no idea what a component is).
 // A number or color anywhere above may be an expression over the scene's variables (vars.eg).
 use "./color.eg" as col
 use "./vars.eg" as vr
@@ -18,7 +18,7 @@ use "./vars.eg" as vr
 let TYPES = ["rect", "group"]
 let ELEMENT_KEYS = ["id", "type", "x", "y", "w", "h", "grow", "opacity", "layout", "children", "maps", "radius", "fill", "border", "shadow"]
 let GROUP_REFUSED = ["radius", "fill", "border", "shadow", "opacity"]
-let SCENE_KEYS = ["lg", "size", "background", "vars", "root"]
+let SCENE_KEYS = ["egx", "size", "background", "vars", "root"]
 let MAX_PIXELS = 16777216                          // the framebuffer's limit (fb.init)
 let ALIGNS = ["start", "center", "end", "stretch"]
 let ALIGN_LIST = join(ALIGNS, ", ")
@@ -183,8 +183,8 @@ fn ids_of(el) {
 fn validate(scene) {
   if type_of(scene) != "map" { return ["scene: a map"] }
   var errs = unknown_keys(scene, SCENE_KEYS, "scene")
-  if not has(scene, "lg") { errs = errs + ["scene: missing \"lg\" (the format number, 1)"] }
-  else if scene.lg != 1 { errs = errs + ["scene.lg: this build reads format 1, got {repr(scene.lg)}"] }
+  if not has(scene, "egx") { errs = errs + ["scene: missing \"egx\" (the format number, 1)"] }
+  else if scene.egx != 1 { errs = errs + ["scene.egx: this build reads format 1, got {repr(scene.egx)}"] }
   if not has(scene, "size") or type_of(scene.size) != "map" { errs = errs + ["scene.size: a map with w, h"] }
   else {
     errs = errs + unknown_keys(scene.size, ["w", "h"], "scene.size")
@@ -281,7 +281,7 @@ fn make_item(el, x, y, w, h, vars, path) {
   return { type: "rect", id: el.id, x: x, y: y, w: w, h: h, radius: radius, opacity: opacity, fill: fill, border: border, shadow: shadow, maps: maps }
 }
 
-/** a group paints nothing; it still becomes an item so that what it stands for (maps) and its box reach lg/meta */
+/** a group paints nothing; it still becomes an item so that what it stands for (maps) and its box reach egx/meta */
 fn make_group_item(el, x, y, w, h) {
   var maps = null
   if has(el, "maps") { maps = el.maps }
