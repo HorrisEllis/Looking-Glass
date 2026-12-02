@@ -11,14 +11,12 @@ fn draw(x, y, s, c, scale) {
   let b = bytes(s)
   let n = byte_len(s)
   for i in 0..n {
-    let rows = font.glyph(b[i])
-    let gx = x + i * font.CELL_W * scale
-    for r in 0..len(rows) {
-      let m = rows[r]
-      if m != 0 {
-        for col in 0..5 {
-          if ((m >> (4 - col)) & 1) == 1 { fb.fill(gx + col * scale, y + r * scale, scale, scale, c) }
-        }
+    let c0 = b[i]
+    if c0 != 32 {
+      let rows = font.glyph_runs(c0)
+      let gx = x + i * font.CELL_W * scale
+      for r in 0..len(rows) {
+        for run in rows[r] { fb.fill(gx + run[0] * scale, y + r * scale, run[1] * scale, scale, c) }
       }
     }
   }

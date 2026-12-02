@@ -124,6 +124,39 @@ fn all_masks() {
 
 let MASKS = all_masks()
 
+/** each glyph row as its runs of lit columns, [start, length] pairs: one fill per run, not per pixel (2026-12-02, his "its laggy") */
+fn runs_of(m) {
+  var out = []
+  var col = 0
+  while col < 5 {
+    if ((m >> (4 - col)) & 1) == 1 {
+      var n = 0
+      while col + n < 5 and ((m >> (4 - col - n)) & 1) == 1 { n = n + 1 }
+      out = push(out, [col, n])
+      col = col + n
+    } else { col = col + 1 }
+  }
+  return out
+}
+
+fn all_runs() {
+  var out = []
+  for g in MASKS {
+    var rows = []
+    for m in g { rows = push(rows, runs_of(m)) }
+    out = push(out, rows)
+  }
+  return out
+}
+
+let RUNS = all_runs()
+
+/** the runs of the character with this code (outside 32..126: "?") */
+fn glyph_runs(code) {
+  if code < 32 or code > 126 { return RUNS[31] }
+  return RUNS[code - 32]
+}
+
 /** the masks of the character with this code; a code outside 32..126 draws as "?" */
 fn glyph(code) {
   if code < 32 or code > 126 { return MASKS[31] }

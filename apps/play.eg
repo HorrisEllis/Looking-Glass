@@ -143,7 +143,8 @@ fn act(st, it) {
     if has(src, "defaults") { for k in keys(src.defaults) { row[k] = src.defaults[k] } }
     row[w[3]] = said
     row.wait = "thinking..."
-    s.pending = push(s.pending, { h: h, buf: "", source: w[1], row: row })
+    var kept = filter(s.pending, fn(p) = not p.dead)              // a new send clears the notes of sends that never got an answer
+    s.pending = push(kept, { h: h, buf: "", source: w[1], row: row, at: now_ms(), dead: false, port: src.port })
     s.vals[w[4]] = ""
     s.scroll = {}
     if has(s.data, w[1]) { s.data[w[1]] = push(s.data[w[1]], row) } else { s.data[w[1]] = [row] }
@@ -182,6 +183,9 @@ if not first.ok {
   eprint("egx-play: " + first.why)
   exit(1)
 }
+// the gate's mark is taken before the state it hands on is made: state made before the mark and changed in a pass would keep
+// pointing at what the pass made after region_end freed it (2026-12-02: the chat window died on a typed key, "a map key must be a string")
+let gate = region_begin()
 var st = { scene: first.scene, text: first.text, data: {}, vals: { status: "" }, hover: "", confirm: "", scroll: {}, ticks: 0, pending: [] }
 st = read_all(st)
 if st.vals.status == "" { st.vals.status = "playing " + path }
@@ -194,7 +198,6 @@ if shot != "" {
 }
 surface.open(st.scene.size.w, st.scene.size.h)
 var open = true
-let gate = region_begin()
 while open {
   let what = surface.next()
   var redraw = false
@@ -213,13 +216,20 @@ while open {
       } else { st.vals.status = "not drawn, the last good scene stays: " + r.why }
       redraw = true
     }
-    if len(st.pending) > 0 {                                     // answers on their way: read what has arrived, never wait
+    if len(filter(st.pending, fn(p) = not p.dead)) > 0 {                                     // answers on their way: read what has arrived, never wait
       var still = []
       var done = []
       for p in st.pending {
         var q = clone(p)
-        var reading = true
+        var reading = not q.dead
         var closed = false
+        if reading and now_ms() - q.at > 180000 {               // three minutes with no answer: say so, never wait forever
+          net_close(q.h)
+          q.dead = true
+          q.row.wait = "No answer after 3 minutes from 127.0.0.1:" + str(q.port) + ". Is everything it needs up?"
+          reading = false
+          redraw = true
+        }
         while reading {
           let got = net_poll(q.h)
           if got == null { reading = false }

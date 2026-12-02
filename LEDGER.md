@@ -137,3 +137,4 @@ make powerful. this is something new. invented. like the editor can edit the ui 
 | L-048 | 2026-12-02 | cos-ui.exe (code-built) proved COS without Electron: EGX-M1 input, localhost sockets, bitmap typeface; first live Stop crashed on a reset connection, fixed | RUN |
 | L-049 | 2026-12-02 | LG2: text, button, list, when, sources in scenes; apps/play.eg plays scenes/cos.scene live; core 93/93, goldens byte-equal | RUN |
 | L-050 | 2026-12-02 | LG2b: the copilot chat as scenes/chat.scene, live on :3750, non-blocking send (net_poll); core 93/93, goldens byte-equal; minimised 0x0 crash found and guarded | RUN |
+| L-051 | 2026-12-02 | Lag: 450 ms → ~20 ms a frame (in-place BGRX pixels, span-filled rounded boxes, glyph runs); region-mark bug in the player found and fixed; 3-minute send timeout; goldens byte-equal | RUN |

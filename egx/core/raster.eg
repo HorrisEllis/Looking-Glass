@@ -92,27 +92,47 @@ fn draw_rect(it) {
   let x1 = min(it.x + it.w + 1, fb.w())
   let y0 = max(it.y - 1, 0)
   let y1 = min(it.y + it.h + 1, fb.h())
+  // 2026-12-02 (his "its laggy"): an opaque solid fill's inside, past the corners and the border, is the fill colour: whole spans at
+  // once; only the edges are shaped per pixel (same pixels as before: inside there the cover is full and the border's share is none)
+  let solid = it.fill != null and it.fill.kind == "solid" and it.fill.a == 255 and it.opacity == 255
+  let rr = idiv(r16 + 15, 16) + idiv(bw16, 16) + 1
+  let bw = idiv(bw16, 16)
   for y in y0..y1 {
-    for x in x0..x1 {
-      let d = geo.sd_round_box(x * 16 + 8, y * 16 + 8, cx, cy, hx, hy, r16)
-      if d < 8 {
-        let a_out = cover(d)
-        var a_in = a_out
-        if bw16 > 0 { a_in = cover(d + bw16) }          // the inner edge is the outer shape pulled in by the border width
-        var c = fb.get(x, y)
-        if it.fill != null {
-          let f = fill_at(it, x, y)
-          let fa = scale(scale(a_in, f[1]), it.opacity)
-          if fa > 0 { c = col.blend(c, f[0], fa) }
-        }
-        if bw16 > 0 {
-          let ba = scale(scale(max(a_out - a_in, 0), it.border.a), it.opacity)
-          if ba > 0 { c = col.blend(c, it.border.c, ba) }
-        }
-        fb.put(x, y, c)
-      }
+    // past the top and bottom edges (and the border), a row's inside is the fill: its corners' columns are shaped, the rest is one span
+    let edge_row = y < it.y + bw + 1 or y >= it.y + it.h - bw - 1
+    var off = bw + 1
+    if y < it.y + rr or y >= it.y + it.h - rr { off = rr }
+    let jx0 = min(max(it.x + off, x0), x1)
+    let jx1 = max(min(it.x + it.w - off, x1), jx0)
+    if solid and not edge_row and jx1 > jx0 {
+      for x in x0..jx0 { shade(it, x, y, cx, cy, hx, hy, r16, bw16) }
+      fb.fill(jx0, y, jx1 - jx0, 1, it.fill.c)
+      for x in jx1..x1 { shade(it, x, y, cx, cy, hx, hy, r16, bw16) }
+    } else {
+      for x in x0..x1 { shade(it, x, y, cx, cy, hx, hy, r16, bw16) }
     }
   }
+  return null
+}
+
+/** one pixel of a rounded box: its fill and border, by how much of the pixel each covers */
+fn shade(it, x, y, cx, cy, hx, hy, r16, bw16) {
+  let d = geo.sd_round_box(x * 16 + 8, y * 16 + 8, cx, cy, hx, hy, r16)
+  if d >= 8 { return null }
+  let a_out = cover(d)
+  var a_in = a_out
+  if bw16 > 0 { a_in = cover(d + bw16) }                  // the inner edge is the outer shape pulled in by the border width
+  var c = fb.get(x, y)
+  if it.fill != null {
+    let f = fill_at(it, x, y)
+    let fa = scale(scale(a_in, f[1]), it.opacity)
+    if fa > 0 { c = col.blend(c, f[0], fa) }
+  }
+  if bw16 > 0 {
+    let ba = scale(scale(max(a_out - a_in, 0), it.border.a), it.opacity)
+    if ba > 0 { c = col.blend(c, it.border.c, ba) }
+  }
+  fb.put(x, y, c)
   return null
 }
 
