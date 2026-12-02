@@ -6,6 +6,14 @@
 //   element: { id, type: "rect" | "group", x, y, w, h, grow, layout, children, maps,
 //              rect only: opacity: 0..255, radius, fill, border: { width, color }, shadow: { dx, dy, blur, color } }
 //   A group paints nothing and has no opacity of its own (nothing here composites a group yet, so it is refused, not ignored).
+// LG2 (2026-12-02; his "move on. lg2", after "okay i need a demonstation. nothing exists until proven. like need the electron replacement."):
+//   text:   { text: "words, {field} bound", color, size: 1..8 (the font's scale, 2 by default), center: bool }
+//   button: a rect with { label, on: "<action>", confirm: "<asked first>", hover_fill: color, color, size } — the host does the action
+//   list:   { each: "<data name>", row: <height>, layout, children } — the children are one row's template, laid out in each row's
+//           box, once per row of the host's data that fits; "{field}" in a row's text, label or on is that row's field
+//   when:   { field, in: [values] } on any element: it exists only while the field (of its row, or the host's values) is one of them
+//   sources (scene level): what the host reads to fill the data; the core checks it is a map, the host what is inside
+// The host says what is true now with set_ctx({ data, vals, hover, confirm, scroll }); the same scene and ctx give the same items.
 //   Every element becomes one display item, in paint order: a rect a "rect" item, a group a "group" item (box and maps only).
 //   fill:   color | { gradient: { from: color, to: color, dir: "v" | "h" } }
 //   layout: { dir: "col" | "row", gap, pad, align: "start" | "center" | "end" | "stretch" }
@@ -15,10 +23,14 @@
 use "./color.eg" as col
 use "./vars.eg" as vr
 
-let TYPES = ["rect", "group"]
-let ELEMENT_KEYS = ["id", "type", "x", "y", "w", "h", "grow", "opacity", "layout", "children", "maps", "radius", "fill", "border", "shadow"]
+let TYPES = ["rect", "group", "text", "button", "list"]
+let ELEMENT_KEYS = ["id", "type", "x", "y", "w", "h", "grow", "opacity", "layout", "children", "maps", "radius", "fill", "border", "shadow",
+  "text", "color", "size", "center", "label", "on", "confirm", "hover_fill", "each", "row", "when"]
 let GROUP_REFUSED = ["radius", "fill", "border", "shadow", "opacity"]
-let SCENE_KEYS = ["egx", "size", "background", "vars", "root"]
+let SCENE_KEYS = ["egx", "size", "background", "vars", "root", "sources"]
+let TEXT_ONLY = ["text", "center"]
+let BUTTON_ONLY = ["label", "on", "confirm", "hover_fill"]
+let LIST_ONLY = ["each", "row"]
 let MAX_PIXELS = 16777216                          // the framebuffer's limit (fb.init)
 let ALIGNS = ["start", "center", "end", "stretch"]
 let ALIGN_LIST = join(ALIGNS, ", ")
@@ -110,11 +122,15 @@ fn element_errors(el, path, is_root, parent_layout, under_parent) {
   else if type_of(el.id) != "string" or len(el.id) == 0 { errs = errs + ["{path}.id: a non-empty string, got {repr(el.id)}"] }
   if not has(el, "type") { return errs + ["{path}: missing \"type\" (one of {TYPE_LIST})"] }
   if not (TYPES contains el.type) { return errs + ["{path}.type: one of {TYPE_LIST}, got {repr(el.type)}"] }
-  if el.type == "group" {
+  if el.type == "group" or el.type == "list" or el.type == "text" {
     for k in GROUP_REFUSED {
-      if has(el, k) { errs = errs + ["{path}.{k}: a group does not paint and has no {k}; use a rect"] }
+      if has(el, k) {
+        if el.type == "group" { errs = errs + ["{path}.{k}: a group does not paint and has no {k}; use a rect"] }
+        else { errs = errs + ["{path}.{k}: a {el.type} has no {k}; use a rect"] }
+      }
     }
   }
+  errs = errs + lg2_errors(el, path)
   for k in ["x", "y"] {
     if has(el, k) { errs = errs + num_errors(el[k], "{path}.{k}", -65536, 65536) }
   }
@@ -168,6 +184,42 @@ fn element_errors(el, path, is_root, parent_layout, under_parent) {
   return errs
 }
 
+/** LG2: what text, button, list and when need, and what belongs to one type only */
+fn lg2_errors(el, path) {
+  var errs = []
+  let t = el.type
+  for k in TEXT_ONLY { if has(el, k) and t != "text" { errs = errs + ["{path}.{k}: only a text has {k}"] } }
+  for k in BUTTON_ONLY { if has(el, k) and t != "button" { errs = errs + ["{path}.{k}: only a button has {k}"] } }
+  for k in LIST_ONLY { if has(el, k) and t != "list" { errs = errs + ["{path}.{k}: only a list has {k}"] } }
+  if (has(el, "color") or has(el, "size")) and not (t == "text" or t == "button") { errs = errs + ["{path}: only a text or a button has color and size"] }
+  if t == "text" {
+    if not has(el, "text") or type_of(el.text) != "string" { errs = errs + ["{path}: a text needs \"text\", a string"] }
+    if has(el, "center") and type_of(el.center) != "bool" { errs = errs + ["{path}.center: true or false"] }
+  }
+  if t == "button" {
+    if not has(el, "label") or type_of(el.label) != "string" { errs = errs + ["{path}: a button needs \"label\", a string"] }
+    if not has(el, "on") or type_of(el.on) != "string" or len(el.on) == 0 { errs = errs + ["{path}: a button needs \"on\", the action its click asks for"] }
+    if has(el, "confirm") and type_of(el.confirm) != "string" { errs = errs + ["{path}.confirm: a string, asked before the action"] }
+    if has(el, "hover_fill") { errs = errs + color_errors(el.hover_fill, "{path}.hover_fill") }
+  }
+  if t == "text" or t == "button" {
+    if has(el, "color") { errs = errs + color_errors(el.color, "{path}.color") }
+    if has(el, "size") { errs = errs + num_errors(el.size, "{path}.size", 1, 8) }
+  }
+  if t == "list" {
+    if not has(el, "each") or type_of(el.each) != "string" { errs = errs + ["{path}: a list needs \"each\", the name of the data it repeats over"] }
+    if not has(el, "row") { errs = errs + ["{path}: a list needs \"row\", each row's height"] } else { errs = errs + num_errors(el.row, "{path}.row", 1, 4096) }
+    if not has(el, "children") { errs = errs + ["{path}: a list needs children (one row's template)"] }
+  }
+  if has(el, "when") {
+    let w = el.when
+    if type_of(w) != "map" or not has(w, "field") or not has(w, "in") or type_of(w.field) != "string" or type_of(w["in"]) != "list" {
+      errs = errs + ["{path}.when: a map with field (a string) and in (a list of values)"]
+    } else { errs = errs + unknown_keys(w, ["field", "in"], "{path}.when") }
+  }
+  return errs
+}
+
 /** every id under el, in order */
 fn ids_of(el) {
   var out = []
@@ -209,6 +261,7 @@ fn validate(scene) {
       }
     }
   }
+  if has(scene, "sources") and type_of(scene.sources) != "map" { errs = errs + ["scene.sources: a map of data name to what the host reads"] }
   if not has(scene, "root") { return errs + ["scene: missing \"root\""] }
   errs = errs + element_errors(scene.root, "root", true, null, false)
   let ids = ids_of(scene.root)
@@ -232,6 +285,43 @@ fn check(scene) {
 // ── flatten: layout + bindings → display items ───────────────────────────────
 
 var items = []
+var ctx = { data: {}, vals: {}, hover: "", confirm: "", scroll: {} }
+var row = {}                                               // the row a list is placing now (its fields bind "{field}")
+
+/** what is true now, from the host: data (name → list of rows), vals (name → value), hover, confirm (ids), scroll (list id → first row) */
+fn set_ctx(c) { ctx = c }
+
+/** "{field}" replaced by the row's field, else the host's value; a name neither has stays as written (it shows, never guessed) */
+fn bind(s) {
+  var out = s
+  for k in keys(row) { out = replace(out, "\{" + k + "\}", str(row[k])) }
+  for k in keys(ctx.vals) { out = replace(out, "\{" + k + "\}", str(ctx.vals[k])) }
+  return out
+}
+
+fn field_of(name) {
+  if has(row, name) { return row[name] }
+  if has(ctx.vals, name) { return ctx.vals[name] }
+  return null
+}
+
+/** an element without when always exists; with one, only while its field is one of the values */
+fn exists(el) {
+  if not has(el, "when") { return true }
+  let v = field_of(el.when.field)
+  for x in el.when["in"] { if x == v { return true } }
+  return false
+}
+
+fn text_size(el, vars, path) {
+  if has(el, "size") { return ranged(vr.num_of(el.size, vars, "{path}.size"), 1, 8, "{path}.size") }
+  return 2
+}
+
+fn text_color(el, vars, path) {
+  if has(el, "color") { return color_of(el.color, vars, "{path}.color").c }
+  return 0xe6e9ef
+}
 
 fn put_item(it) { items = push(items, it) }
 
@@ -299,7 +389,7 @@ fn lay_children(el, x, y, w, h, vars, path) {
   if has(lay, "pad") { pad = vr.num_of(lay.pad, vars, "{path}.layout.pad") }
   var align = "start"
   if has(lay, "align") { align = lay.align }
-  let kids = el.children
+  let kids = filter(el.children, fn(k) = exists(k))        // LG2: an element whose when is false takes no room
   let n = len(kids)
   let ix = x + pad
   let iy = y + pad
@@ -364,7 +454,14 @@ fn lay_children(el, x, y, w, h, vars, path) {
 
 /** one element at an absolute box: paint it, then its children (later children paint over earlier ones) */
 fn place(el, x, y, w, h, vars, path) {
+  if not exists(el) { return null }
   if el.type == "rect" { put_item(make_item(el, x, y, w, h, vars, path)) }
+  else if el.type == "text" {
+    put_item({ type: "text", id: el.id + row_suffix(), x: x, y: y, w: w, h: h, text: bind(el.text), c: text_color(el, vars, path),
+               scale: text_size(el, vars, path), center: has(el, "center") and el.center, maps: null })
+    return null
+  } else if el.type == "button" { return place_button(el, x, y, w, h, vars, path) }
+  else if el.type == "list" { return place_list(el, x, y, w, h, vars, path) }
   else { put_item(make_group_item(el, x, y, w, h)) }
   if has(el, "children") {
     if has(el, "layout") { lay_children(el, x, y, w, h, vars, path) }
@@ -379,6 +476,60 @@ fn place(el, x, y, w, h, vars, path) {
       }
     }
   }
+  return null
+}
+
+/** inside a list, each row's items carry "#<row>" after the template's id, so every item's id is still its own */
+fn row_suffix() {
+  if has(row, "#") { return "#" + str(row["#"]) }
+  return ""
+}
+
+/** a button: its rect (the hover fill while the pointer is on it), its label centred; the rect item carries the action, bound to its row */
+fn place_button(el, x, y, w, h, vars, path) {
+  let id = el.id + row_suffix()
+  var it = make_item(el, x, y, w, h, vars, path)
+  it.id = id
+  if ctx.hover == id and has(el, "hover_fill") {
+    let p = color_of(el.hover_fill, vars, "{path}.hover_fill")
+    it.fill = { kind: "solid", c: p.c, a: p.a }
+  }
+  it.on = bind(el.on)
+  var label = bind(el.label)
+  if has(el, "confirm") {
+    it.confirm = bind(el.confirm)
+    if ctx.confirm == id { label = it.confirm }
+  }
+  put_item(it)
+  put_item({ type: "text", id: id + ".label", x: x, y: y, w: w, h: h, text: label, c: text_color(el, vars, path), scale: text_size(el, vars, path),
+             center: true, maps: null })
+  return null
+}
+
+/** a list: as many of the data's rows as fit, from its scroll, each placed as its template in a row's box */
+fn place_list(el, x, y, w, h, vars, path) {
+  var rows = []
+  if has(ctx.data, el.each) { rows = ctx.data[el.each] }
+  let rh = ranged(vr.num_of(el.row, vars, "{path}.row"), 1, 4096, "{path}.row")
+  let fits = idiv(h, rh)
+  var first = 0
+  if has(ctx.scroll, el.id) { first = min(ctx.scroll[el.id], max(0, len(rows) - fits)) }
+  put_item({ type: "group", id: el.id, x: x, y: y, w: w, h: h, maps: null, list: true, rows: len(rows), fits: fits, first: first })
+  var lay = { dir: "row" }
+  if has(el, "layout") { lay = el.layout }
+  let saved = row
+  for i in 0..fits {
+    let k = first + i
+    if k < len(rows) {
+      var r = {}
+      let src = rows[k]
+      if type_of(src) == "map" { for f in keys(src) { r[f] = src[f] } } else { r.value = src }
+      r["#"] = k
+      row = r
+      place({ id: el.id + ".row", type: "group", layout: lay, children: el.children }, x, y + i * rh, w, rh, vars, "{path}#{k}")
+    }
+  }
+  row = saved
   return null
 }
 
@@ -400,6 +551,7 @@ fn flatten(scene, overrides) {
   check(scene)
   let vars = merged_vars(scene, overrides)
   items = []
+  row = {}
   let r = scene.root
   var x = 0
   var y = 0

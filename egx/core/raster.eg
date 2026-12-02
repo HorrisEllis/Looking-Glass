@@ -11,6 +11,7 @@
 use "./color.eg" as col
 use "./geom.eg" as geo
 use "./fb.eg" as fb
+use "./text.eg" as tx
 
 /** a (0..255) scaled by b (0..255) */
 fn scale(a, b) = idiv(a * b + 127, 255)
@@ -75,6 +76,11 @@ fn draw_shadow(it) {
 fn draw_rect(it) {
   if it.shadow != null { draw_shadow(it) }
   if it.fill == null and it.border == null { return null }
+  // LG2: a square, opaque, solid box with no border is a plain fill (most of a screen): no per-pixel shape or blend
+  if it.radius == 0 and it.border == null and it.opacity == 255 and it.fill.kind == "solid" and it.fill.a == 255 {
+    fb.fill(it.x, it.y, it.w, it.h, it.fill.c)
+    return null
+  }
   let r16 = corner16(it)
   let hx = it.w * 8
   let hy = it.h * 8
@@ -114,7 +120,20 @@ fn draw_rect(it) {
 fn draw(it) {
   if it.type == "rect" { return draw_rect(it) }
   if it.type == "group" { return null }
+  if it.type == "text" { return draw_text(it) }
   raise("raster: no painter for item type \"{it.type}\" (item {it.id})")
+}
+
+/** LG2: text in its box, cut to what fits, centred vertically (and across when center), in the font's cells */
+fn draw_text(it) {
+  let cw = 6 * it.scale
+  let fits = idiv(it.w, cw)
+  if fits < 1 { return null }
+  let s = tx.fit(it.text, fits)
+  var x = it.x
+  if it.center { x = it.x + idiv(it.w - tx.width(s, it.scale), 2) }
+  tx.draw(x, it.y + idiv(it.h - 7 * it.scale, 2), s, it.c, it.scale)
+  return null
 }
 
 fn draw_all(items) {

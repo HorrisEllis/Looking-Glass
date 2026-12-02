@@ -1,0 +1,216 @@
+// apps/play.eg — the EGX player (build/egx-play.exe): any scene file, live, with its data and its buttons (LG2). The COS screen is scenes/cos.scene;
+// it supersedes apps/cos_ui.eg (the same screen written as code, 2026-12-02, kept in git history).
+// James Brooks, 2026-12-02: "move on. lg2" · before it: "okay i need a demonstation. nothing exists until proven. like need the electron
+// replacement." · "they need to be able to build one piece at a time." The screen is data (a .scene file); this program only plays it:
+//   - sources (in the scene): each data name read from a system's route on this machine, again every `every` ticks (a tick is 250 ms);
+//     "pick" takes one field of the answer; "count" adds "<name>.<count>" values (rows whose field is in the list); "<name>.count" always
+//   - buttons: on "close" · "refresh" · "post <source> <path>" (to that source's port, { "by": "person" }: the click is his act, MG-006;
+//     a button with confirm asks first, the second click acts); the source is read again after
+//   - the wheel scrolls the list under the pointer; the file is read again on every tick and a valid change is drawn at once (a file that
+//     is not a valid scene is never shown: the last good one stays and the status line says why)
+// Build: emerge.exe apps/play.eg --target windows -o build/egx-play.exe · Run: egx-play.exe [scene] (scenes/cos.scene, or ../scenes/cos.scene)
+//   egx-play.exe --shot frame.bmp [scene]: the first frame as a picture, no window.
+// Memory: each event is one pass in its own region (regions per gate); the state below is what a pass hands on.
+use "../egx/core/render.eg" as rn
+use "../egx/core/scene.eg" as sc
+use "../egx/core/bmp.eg" as bmp
+use "../egx/host/surface.eg" as surface
+use "../egx/host/scenefile.eg" as sf
+use "../egx/host/http.eg" as http
+
+fn sized(scene, w, h) {
+  var s = clone(scene)
+  s.size = { w: w, h: h }
+  return s
+}
+
+fn ctx_of(st) = { data: st.data, vals: st.vals, hover: st.hover, confirm: st.confirm, scroll: st.scroll }
+
+/** one source read: its rows into data, its counts into vals; a failure goes to the status line and keeps the last rows */
+fn read_source(st, name) {
+  let src = st.scene.sources[name]
+  let r = http.call(src.port, "GET", src.get, null)
+  var s = clone(st)
+  if not r.ok {
+    if r.status == 0 { s.vals.status = r.why } else { s.vals.status = name + ": answered " + str(r.status) }
+    return s
+  }
+  var v = parse_json(r.body)
+  if has(src, "pick") { v = v[src.pick] }
+  if type_of(v) != "list" { v = [v] }
+  var rows = []
+  for x in v {
+    if type_of(x) == "map" {
+      var m = {}
+      for k in keys(x) {
+        if x[k] == null { m[k] = "" } else { m[k] = x[k] }
+      }
+      rows = push(rows, m)
+    } else { rows = push(rows, x) }
+  }
+  s.data[name] = rows
+  s.vals[name + ".count"] = len(rows)
+  if has(src, "count") {
+    for c in keys(src.count) {
+      let f = src.count[c].field
+      let want = src.count[c]["in"]
+      var n = 0
+      for x in rows {
+        if type_of(x) == "map" and has(x, f) and (want contains x[f]) { n = n + 1 }
+      }
+      s.vals[name + "." + c] = n
+    }
+  }
+  return s
+}
+
+fn read_all(st) {
+  var s = st
+  if has(s.scene, "sources") {
+    for name in keys(s.scene.sources) { s = read_source(s, name) }
+  }
+  return s
+}
+
+fn items_now(st, w, h) {
+  sc.set_ctx(ctx_of(st))
+  return sc.flatten(sized(st.scene, w, h), {})
+}
+
+/** the topmost item at (x, y) that answers a click, or null */
+fn hit(items, x, y, want) {
+  var found = null
+  for it in items {
+    if x >= it.x and x < it.x + it.w and y >= it.y and y < it.y + it.h and want(it) { found = it }
+  }
+  return found
+}
+
+fn draw(st) {
+  sc.set_ctx(ctx_of(st))
+  rn.render(sized(st.scene, surface.width(), surface.height()), {})
+  surface.show()
+}
+
+fn act(st, it) {
+  var s = clone(st)
+  if has(it, "confirm") and st.confirm != it.id {
+    s.confirm = it.id
+    s.vals.status = it.confirm + " (click again to " + it.on + ")"
+    return s
+  }
+  s.confirm = ""
+  let w = split(it.on, " ")
+  if w[0] == "refresh" {
+    s.vals.status = "read again"
+    return read_all(s)
+  }
+  if w[0] == "post" and len(w) == 3 and has(s.scene.sources, w[1]) {
+    let r = http.call(s.scene.sources[w[1]].port, "POST", w[2], "\{\"by\":\"person\"\}")
+    if r.ok { s.vals.status = w[2] + ": done" }
+    else if r.status == 0 { s.vals.status = w[2] + ": " + r.why }
+    else { s.vals.status = w[2] + ": answered " + str(r.status) + " " + slice(r.body, 0, 60) }
+    return read_source(s, w[1])
+  }
+  s.vals.status = "no such action: " + it.on
+  return s
+}
+
+let a = args()
+var shot = ""
+var path = ""
+var i = 0
+while i < len(a) {
+  if a[i] == "--shot" and i + 1 < len(a) {
+    shot = a[i + 1]
+    i = i + 2
+  } else {
+    path = a[i]
+    i = i + 1
+  }
+}
+if path == "" {
+  path = "scenes/cos.scene"
+  if not path_exists(path) { path = "../scenes/cos.scene" }
+}
+let first = sf.load(path)
+if not first.ok {
+  eprint("egx-play: " + first.why)
+  exit(1)
+}
+var st = { scene: first.scene, text: first.text, data: {}, vals: { status: "" }, hover: "", confirm: "", scroll: {}, ticks: 0 }
+st = read_all(st)
+if st.vals.status == "" { st.vals.status = "playing " + path }
+if shot != "" {
+  sc.set_ctx(ctx_of(st))
+  rn.render(st.scene, {})
+  write_bytes(shot, bmp.encode())
+  print("egx-play: " + st.vals.status + "; frame written to " + shot)
+  exit(0)
+}
+surface.open(st.scene.size.w, st.scene.size.h)
+var open = true
+let gate = region_begin()
+while open {
+  let what = surface.next()
+  var redraw = false
+  if what == "close" {
+    open = false
+  } else if what == "tick" {
+    st.ticks = st.ticks + 1
+    let t = sf.read_text(path)
+    if t != null and t != st.text {
+      st.text = t
+      let r = sf.parse(t)
+      if r.ok {
+        st.scene = r.scene
+        st.vals.status = path + " changed: drawn"
+        st = read_all(st)
+      } else { st.vals.status = "not drawn, the last good scene stays: " + r.why }
+      redraw = true
+    }
+    if has(st.scene, "sources") {
+      for name in keys(st.scene.sources) {
+        let src = st.scene.sources[name]
+        if has(src, "every") and src.every > 0 and st.ticks % src.every == 0 {
+          let before = json(st.data)
+          st = read_source(st, name)
+          if json(st.data) != before { redraw = true }
+        }
+      }
+    }
+  } else if what == "move" {
+    let it = hit(items_now(st, surface.width(), surface.height()), surface_x(), surface_y(), fn(x) = has(x, "on"))
+    var id = ""
+    if it != null { id = it.id }
+    if id != st.hover {
+      st.hover = id
+      redraw = true
+    }
+  } else if what == "down" {
+    let it = hit(items_now(st, surface.width(), surface.height()), surface_x(), surface_y(), fn(x) = has(x, "on"))
+    if it != null and it.on == "close" {
+      open = false
+    } else if it != null {
+      st = act(st, it)
+      redraw = true
+    } else if st.confirm != "" {
+      st.confirm = ""
+      st.vals.status = "not done"
+      redraw = true
+    }
+  } else if what == "wheel" {
+    let it = hit(items_now(st, surface.width(), surface.height()), surface_x(), surface_y(), fn(x) = has(x, "list"))
+    if it != null {
+      let to = min(max(0, it.rows - it.fits), max(0, it.first - surface_key() * 3))
+      if to != it.first {
+        st.scroll[it.id] = to
+        redraw = true
+      }
+    }
+  } else {
+    redraw = true
+  }
+  if open and redraw { draw(st) }
+  st = region_end(gate, st)
+}
