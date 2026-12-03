@@ -1,7 +1,7 @@
-// apps/play.eg — the EGX player (build/egx-play.exe): any scene file, live, with its data and its buttons (LG2). The COS screen is scenes/cos.scene;
+// apps/play.eg — the EGX player (build/egx-play.exe): any scene file, live, with its data and its buttons (LG2). The COS screen is scenes/cos.eg;
 // it supersedes apps/cos_ui.eg (the same screen written as code, 2026-12-02, kept in git history).
 // James Brooks, 2026-12-02: "move on. lg2" · before it: "okay i need a demonstation. nothing exists until proven. like need the electron
-// replacement." · "they need to be able to build one piece at a time." The screen is data (a .scene file); this program only plays it:
+// replacement." · "they need to be able to build one piece at a time." The screen is data (an .eg file of boxes; his, 2026-12-02: "i want it just to be .eg files to open the ul."); this program only plays it:
 //   - sources (in the scene): each data name read from a system's route on this machine, again every `every` ticks (a tick is 250 ms);
 //     "pick" takes one field of the answer; "count" adds "<name>.<count>" values (rows whose field is in the list); "<name>.count" always
 //   - buttons: on "close" · "refresh" · "post <source> <path>" (to that source's port, { "by": "person" }: the click is his act, MG-006;
@@ -13,7 +13,7 @@
 //     only at the start and after an action)
 //   - the wheel scrolls the list under the pointer; the file is read again on every tick and a valid change is drawn at once (a file that
 //     is not a valid scene is never shown: the last good one stays and the status line says why)
-// Build: emerge.exe apps/play.eg --target windows -o build/egx-play.exe · Run: egx-play.exe [scene] (scenes/cos.scene, or ../scenes/cos.scene)
+// Build: emerge.exe apps/play.eg --target windows -o build/egx-play.exe · Run: egx-play.exe [scene] (scenes/cos.eg, or ../scenes/cos.eg)
 //   egx-play.exe --shot frame.bmp [scene]: the first frame as a picture, no window.
 // Memory: each event is one pass in its own region (regions per gate); the state below is what a pass hands on.
 use "../egx/core/render.eg" as rn
@@ -22,11 +22,20 @@ use "../egx/core/bmp.eg" as bmp
 use "../egx/host/surface.eg" as surface
 use "../egx/host/scenefile.eg" as sf
 use "../egx/host/http.eg" as http
+use "../egx/host/builder.eg" as bd
+use "../egx/core/fb.eg" as fb
 
 fn sized(scene, w, h) {
   var s = clone(scene)
   s.size = { w: w, h: h }
   return s
+}
+
+/** what the window shows: the scene, and in build mode the builder's panel at its right (2026-12-02, his "i want the ui builder") */
+fn shown(st, w, h) {
+  let s = sized(st.scene, w, h)
+  if not st.build { return s }
+  return bd.wrap(s, st.boxes, st.sel, st.vals.status)
 }
 
 fn ctx_of(st) = { data: st.data, vals: st.vals, hover: st.hover, confirm: st.confirm, scroll: st.scroll }
@@ -93,7 +102,7 @@ fn read_all(st) {
 fn items_now(st, w, h) {
   if w < 1 or h < 1 { return [] }                                // minimised: Windows says 0 x 0, nothing to hit
   sc.set_ctx(ctx_of(st))
-  return sc.flatten(sized(st.scene, w, h), {})
+  return sc.flatten(shown(st, w, h), {})
 }
 
 /** the topmost item at (x, y) that answers a click, or null */
@@ -108,8 +117,77 @@ fn hit(items, x, y, want) {
 fn draw(st) {
   if surface.width() < 1 or surface.height() < 1 { return null }   // minimised: nothing to draw (found 2026-12-02: a 0 x 0 scene raised)
   sc.set_ctx(ctx_of(st))
-  rn.render(sized(st.scene, surface.width(), surface.height()), {})
+  let items = rn.render(shown(st, surface.width(), surface.height()), {})
+  if st.build and st.sel != "" { outline(items, st.sel) }
   surface.show()
+}
+
+/** the selected element's edge, 2 px, over everything (each of a list's rows that it is) */
+fn outline(items, sel) {
+  for it in items {
+    if bd.base_id(it.id) == sel {
+      let c = 0xF0B429
+      fb.fill(it.x, it.y, it.w, 2, c)
+      fb.fill(it.x, it.y + it.h - 2, it.w, 2, c)
+      fb.fill(it.x, it.y, 2, it.h, c)
+      fb.fill(it.x + it.w - 2, it.y, 2, it.h, c)
+    }
+  }
+}
+
+/** a builder action: the boxes changed, checked by the scene's rules, written to the file; a change the scene refuses is not saved */
+fn build_act(st, w) {
+  var s = clone(st)
+  if w[0] == "build-edit" {
+    s.vals[bd.INPUT] = bd.line_at(s.boxes, s.sel, int(w[1]))
+    return s
+  }
+  if w[0] == "build-deselect" {
+    s.sel = ""
+    s.vals[bd.INPUT] = ""
+    return s
+  }
+  if w[0] == "build-parent" {
+    s.sel = bd.parent(s.boxes, s.sel)
+    return s
+  }
+  var r = { ok: false, boxes: s.boxes, why: "no such builder action: " + join(w, " ") }
+  var said = ""
+  var next_sel = s.sel
+  if w[0] == "build-apply" {
+    r = bd.apply(s.boxes, s.sel, str(get(s.vals, bd.INPUT, "")))
+    if r.ok { said = r.said }
+  } else if w[0] == "build-add" {
+    r = bd.add(s.boxes, s.sel, w[1])
+    if r.ok {
+      said = w[1] + " added: " + r.id
+      next_sel = r.id
+    }
+  } else if w[0] == "build-delete" {
+    r = bd.delete(s.boxes, s.sel)
+    if r.ok {
+      said = s.sel + " deleted"
+      next_sel = ""
+    }
+  }
+  if not r.ok {
+    s.vals.status = r.why
+    return s
+  }
+  let text = bd.text_of(s.text, r.boxes)
+  let p = sf.parse(text)
+  if not p.ok {
+    s.vals.status = "not saved, the scene refuses it: " + p.why
+    return s
+  }
+  write_file(s.path, text)
+  s.text = text
+  s.boxes = p.boxes
+  s.scene = p.scene
+  s.sel = next_sel
+  s.vals.status = said + "; saved to " + s.path
+  if w[0] == "build-apply" { s.vals[bd.INPUT] = "" }
+  return read_all(s)
 }
 
 fn act(st, it) {
@@ -121,6 +199,7 @@ fn act(st, it) {
   }
   s.confirm = ""
   let w = split(it.on, " ")
+  if bd.starts(w[0], "build-") { return build_act(s, w) }
   if w[0] == "refresh" {
     s.vals.status = "read again"
     return read_all(s)
@@ -164,10 +243,23 @@ fn act(st, it) {
 let a = args()
 var shot = ""
 var path = ""
+var building = false
+var sel0 = ""
+var ops = []
 var i = 0
 while i < len(a) {
   if a[i] == "--shot" and i + 1 < len(a) {
     shot = a[i + 1]
+    i = i + 2
+  } else if a[i] == "--build" {
+    building = true
+    i = i + 1
+  } else if a[i] == "--select" and i + 1 < len(a) {
+    sel0 = a[i + 1]
+    i = i + 2
+  } else if (a[i] == "--set" or a[i] == "--add" or a[i] == "--delete") and i + 1 < len(a) {
+    // the same edits as the panel's, from a command (a copilot's tool, a script): each saved and checked like a click
+    ops = push(ops, [a[i], a[i + 1]])
     i = i + 2
   } else {
     path = a[i]
@@ -175,8 +267,8 @@ while i < len(a) {
   }
 }
 if path == "" {
-  path = "scenes/cos.scene"
-  if not path_exists(path) { path = "../scenes/cos.scene" }
+  path = "scenes/cos.eg"
+  if not path_exists(path) { path = "../scenes/cos.eg" }
 }
 let first = sf.load(path)
 if not first.ok {
@@ -186,17 +278,36 @@ if not first.ok {
 // the gate's mark is taken before the state it hands on is made: state made before the mark and changed in a pass would keep
 // pointing at what the pass made after region_end freed it (2026-12-02: the chat window died on a typed key, "a map key must be a string")
 let gate = region_begin()
-var st = { scene: first.scene, text: first.text, data: {}, vals: { status: "" }, hover: "", confirm: "", scroll: {}, ticks: 0, pending: [] }
+var st = { scene: first.scene, text: first.text, data: {}, vals: { status: "" }, hover: "", confirm: "", scroll: {}, ticks: 0, pending: [],
+  build: building, boxes: first.boxes, sel: sel0, path: path }
+st.vals[bd.INPUT] = ""
 st = read_all(st)
 if st.vals.status == "" { st.vals.status = "playing " + path }
+if building and st.vals.status == "playing " + path { st.vals.status = "building " + path }
+for op in ops {
+  if op[0] == "--set" {
+    st.vals[bd.INPUT] = op[1]
+    st = build_act(st, ["build-apply"])
+  } else if op[0] == "--add" {
+    st = build_act(st, ["build-add", op[1]])
+  } else {
+    st.sel = op[1]
+    st = build_act(st, ["build-delete"])
+  }
+  print("egx-play: " + st.vals.status)
+}
+if len(ops) > 0 and shot == "" and not building { exit(0) }      // edits only: done, the file is saved
+var win_w = st.scene.size.w
+if building { win_w = win_w + bd.W }
 if shot != "" {
   sc.set_ctx(ctx_of(st))
-  rn.render(st.scene, {})
+  let items = rn.render(shown(st, win_w, st.scene.size.h), {})
+  if st.build and st.sel != "" { outline(items, st.sel) }
   write_bytes(shot, bmp.encode())
   print("egx-play: " + st.vals.status + "; frame written to " + shot)
   exit(0)
 }
-surface.open(st.scene.size.w, st.scene.size.h)
+surface.open(win_w, st.scene.size.h)
 var open = true
 while open {
   let what = surface.next()
@@ -211,6 +322,8 @@ while open {
       let r = sf.parse(t)
       if r.ok {
         st.scene = r.scene
+        st.boxes = r.boxes
+        if st.sel != "" and bd.box_of(st.boxes, st.sel) == null { st.sel = "" }
         st.vals.status = path + " changed: drawn"
         st = read_all(st)
       } else { st.vals.status = "not drawn, the last good scene stays: " + r.why }
@@ -267,6 +380,22 @@ while open {
       st.hover = id
       redraw = true
     }
+  } else if what == "down" and st.build {
+    // build mode: a click in the panel is the builder's; a click in the scene selects the element under it (its actions do not run)
+    let items = items_now(st, surface.width(), surface.height())
+    let it = hit(items, surface_x(), surface_y(), fn(x) = true)
+    if it != null and bd.starts(it.id, bd.P) {
+      let b = hit(items, surface_x(), surface_y(), fn(x) = has(x, "on") and bd.starts(x.id, bd.P) and not has(x, "input"))
+      if b != null { st = act(st, b) }
+    } else if it != null {
+      let o = bd.owner(st.boxes, it.id)
+      if o != "" and o != st.sel {
+        st.sel = o
+        st.vals[bd.INPUT] = ""
+        st.vals.status = "selected " + o
+      }
+    }
+    redraw = true
   } else if what == "down" {
     let it = hit(items_now(st, surface.width(), surface.height()), surface_x(), surface_y(), fn(x) = has(x, "on"))
     if it != null and it.on == "close" {
@@ -281,7 +410,9 @@ while open {
     }
   } else if what == "key" {
     var input = null
-    for x in items_now(st, surface.width(), surface.height()) { if input == null and has(x, "input") { input = x } }
+    for x in items_now(st, surface.width(), surface.height()) {
+      if input == null and has(x, "input") and (not st.build or x.input == bd.INPUT) { input = x }   // build mode: keys go to the edit line
+    }
     if input != null {
       let k = surface_key()
       var v = ""

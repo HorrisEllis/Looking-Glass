@@ -1,0 +1,211 @@
+// chat.eg — an EGX scene as his own boxes (converted from scenes/chat.scene, 2026-12-02). Each element a box: its kind the type, its
+// id the element's id, the boxes inside it its children; a box of kind map is a field holding a map (layout, border, when, sources).
+
+box chat : scene id "chat" uuid "4989b604-7993-498b-adfa-81f84b4f71cd" {
+  egx = 1
+  w = 800
+  h = 600
+  background = [8, 8, 20]
+  box sources : map id "chat.sources" uuid "05967991-6efc-401c-a908-f860853ffd7d" {
+    box turns : map id "chat.sources.turns" uuid "08ede94b-fe85-4341-a8e5-7a33c77c1202" {
+      port = 3750
+      get = "/history"
+      pick = "inputs"
+      every = 0
+      box defaults : map id "chat.sources.turns.defaults" uuid "392e2d51-50d9-4590-af25-004fe238fe43" {
+        reply = ""
+        replyError = ""
+        replyBy = ""
+        wait = ""
+      }
+    }
+    box agents : map id "chat.sources.agents" uuid "11b6a4b8-58d2-4144-a4ea-05232c731016" {
+      port = 3750
+      get = "/agents"
+      as = "vals"
+      every = 40
+    }
+  }
+  box root : group id "root" uuid "d4cdfd2a-e58a-458f-a560-991199b144be" {
+    box layout : map id "root.layout" uuid "01e9702a-b48d-4872-a781-e8922c70291d" {
+      dir = "col"
+      align = "stretch"
+    }
+    box log : group id "log" uuid "fbe87ecd-7b17-461c-a7a4-66064bb7d6f4" {
+      grow = 1
+      box layout : map id "log.layout" uuid "7c4ca5f0-9e22-432f-a245-f094edd0afdf" {
+        dir = "row"
+        align = "stretch"
+      }
+      box log-left : group id "log-left" uuid "b3ebc943-d376-4156-a725-1f8d9c842344" {
+        w = 38
+      }
+      box turns : list id "turns" uuid "38d25b3d-408b-4a05-ad96-cb59f735b6b8" {
+        grow = 1
+        each = "turns"
+        row = "auto"
+        from = "end"
+        box layout : map id "turns.layout" uuid "14297925-1ea9-43cd-aee6-687167d7fd49" {
+          dir = "col"
+          align = "stretch"
+        }
+        box turn-top : group id "turn-top" uuid "7957fe1e-e054-47ba-a471-2ff48fb091d9" {
+          h = 18
+        }
+        box me : group id "me" uuid "af4ea950-71fc-44d3-ab8d-b455e316d36c" {
+          h = "auto"
+          box layout : map id "me.layout" uuid "1556bdca-5603-424c-a15f-fd58f4c673e0" {
+            dir = "row"
+            align = "start"
+          }
+          box me-margin : group id "me-margin" uuid "e424f90d-c5a5-4d17-ac51-2a160e3af140" {
+            w = 108
+            h = 1
+          }
+          box me-push : group id "me-push" uuid "55e7a918-361c-4c08-ad59-579e35a35baa" {
+            grow = 1
+            h = 1
+          }
+          box bubble : rect id "bubble" uuid "c925289b-7c54-4565-a7d6-2001f984bb87" {
+            w = "auto"
+            h = "auto"
+            radius = 16
+            fill = [10, 22, 36]
+            box border : map id "bubble.border" uuid "515c4597-a8a3-418a-a470-41a601425166" {
+              width = 1
+              color = [17, 89, 114]
+            }
+            box layout : map id "bubble.layout" uuid "89a1a733-322c-41af-a2d5-4f2016b68cff" {
+              dir = "col"
+              pad = 12
+            }
+            box me-text : text id "me-text" uuid "4fbcdf06-05f4-43ed-a1e4-aec1ffd466b8" {
+              w = "auto"
+              h = "auto"
+              wrap = true
+              text = "{text}"
+              color = [238, 238, 255]
+            }
+          }
+        }
+        box me-gap : group id "me-gap" uuid "63e071ec-e833-4eaa-ae9b-b4ab3da1c5ec" {
+          h = 8
+        }
+        box reply : text id "reply" uuid "80d4caf4-67f3-44a9-a870-9a605d290f11" {
+          h = "auto"
+          wrap = true
+          text = "{reply}"
+          color = [208, 212, 240]
+        }
+        box reply-error : text id "reply-error" uuid "824a0a1d-e291-4487-a080-f37cfff5dec4" {
+          h = "auto"
+          wrap = true
+          text = "No model answered: {replyError}"
+          color = [138, 140, 170]
+          box when : map id "reply-error.when" uuid "da09b2ba-6466-4bb2-a40b-af12d42a8dac" {
+            field = "replyError"
+            not_in = [""]
+          }
+        }
+        box wait : text id "wait" uuid "488c63b8-41f5-4503-a1ae-42775b68fb7c" {
+          h = "auto"
+          wrap = true
+          text = "{wait}"
+          color = [138, 140, 170]
+        }
+        box did : text id "did" uuid "eb32299b-384e-41f0-a6e8-3e0772fb8427" {
+          h = 24
+          text = "> answered by {replyBy}"
+          color = [74, 74, 122]
+          box when : map id "did.when" uuid "7d7da91c-1bb5-4998-aab4-3d0fa6260553" {
+            field = "replyBy"
+            not_in = [""]
+          }
+        }
+      }
+      box log-right : group id "log-right" uuid "b50b21a7-8a5f-44fa-a543-2e10384674f3" {
+        w = 38
+      }
+    }
+    box bar-line : rect id "bar-line" uuid "fff62651-a062-4805-acf2-51ba8b9ff6f7" {
+      h = 1
+      fill = [30, 30, 58]
+    }
+    box bar-top : group id "bar-top" uuid "77f1737e-b87d-4370-a97d-7857dd6da21e" {
+      h = 12
+    }
+    box bar : group id "bar" uuid "927f98c5-8dbc-45cd-a365-3797aaad67a5" {
+      h = 46
+      box layout : map id "bar.layout" uuid "2acfdb4a-ff21-4c0e-ad6d-012d5733fb1a" {
+        dir = "row"
+        align = "stretch"
+      }
+      box bar-left : group id "bar-left" uuid "0713b787-4619-4a84-a732-b59422716854" {
+        w = 38
+      }
+      box plus : text id "plus" uuid "2d8acab2-0439-431f-a16f-27091393c098" {
+        w = 27
+        text = "+"
+        center = true
+        color = [238, 238, 255]
+      }
+      box bar-gap1 : group id "bar-gap1" uuid "f7c8b170-3950-44c2-a73b-2525fc3f5f8a" {
+        w = 8
+      }
+      box draft : input id "draft" uuid "8776fb02-df09-4cc3-a4d4-5da1e4246b2d" {
+        grow = 1
+        name = "draft"
+        placeholder = "Talking to Nexus."
+        on = "send turns /say text draft"
+        radius = 14
+        fill = [8, 8, 20]
+        color = [238, 238, 255]
+        box border : map id "draft.border" uuid "ef3d04b1-489c-4dd6-aa38-b8f40d7f45ce" {
+          width = 1
+          color = [32, 32, 58]
+        }
+      }
+      box bar-gap2 : group id "bar-gap2" uuid "31eaac05-2a2a-4a39-a447-f300daa5b334" {
+        w = 8
+      }
+      box send : button id "send" uuid "abca9050-2d14-4d31-ac31-f9fff9087237" {
+        w = 69
+        label = "Send"
+        on = "send turns /say text draft"
+        radius = 14
+        fill = [12, 44, 62]
+        hover_fill = [18, 64, 86]
+        color = [238, 238, 255]
+        box border : map id "send.border" uuid "88010737-8c50-4fa8-a851-220d9f99e6cc" {
+          width = 1
+          color = [17, 89, 114]
+        }
+      }
+      box bar-right : group id "bar-right" uuid "5c9d6b8f-d0ef-4945-a2ed-2b88dafa6979" {
+        w = 38
+      }
+    }
+    box who-row : group id "who-row" uuid "8b362e8f-1b70-4d42-a4fe-d435f939ca3b" {
+      h = 30
+      box layout : map id "who-row.layout" uuid "b8ebf0ec-5523-4300-a9e5-a14f11ec204b" {
+        dir = "row"
+        align = "stretch"
+      }
+      box who-push : group id "who-push" uuid "3b162e9f-921e-426d-a3bb-ad0d042d7c00" {
+        grow = 1
+      }
+      box who : text id "who" uuid "abaf56b9-c295-4b4c-aa70-7ed13fd0eb53" {
+        w = 520
+        end = true
+        text = "{agents.current} . {agents.model}"
+        color = [255, 255, 255]
+      }
+      box who-right : group id "who-right" uuid "14eb8ceb-cfcf-4644-a7fd-b293aba0757b" {
+        w = 38
+      }
+    }
+    box bar-bottom : group id "bar-bottom" uuid "9268af8f-2939-414f-a057-9c87b6d2b2be" {
+      h = 11
+    }
+  }
+}

@@ -1,0 +1,194 @@
+// cos.eg — an EGX scene as his own boxes (converted from scenes/cos.scene, 2026-12-02). Each element a box: its kind the type, its
+// id the element's id, the boxes inside it its children; a box of kind map is a field holding a map (layout, border, when, sources).
+
+box cos : scene id "cos" uuid "65d96189-5a3e-4c91-adb9-4c2418aaef2c" {
+  egx = 1
+  w = 760
+  h = 540
+  background = [20, 23, 29]
+  box sources : map id "cos.sources" uuid "36a6d458-7841-44bc-afbc-633548124635" {
+    box systems : map id "cos.sources.systems" uuid "91c4474a-2a42-4050-a39a-4de286b248bb" {
+      port = 7799
+      get = "/api/cos/systems"
+      pick = "systems"
+      every = 8
+      box count : map id "cos.sources.systems.count" uuid "4b0ac18b-f1c5-49a1-a132-c9dfa078503b" {
+        box up : map id "cos.sources.systems.count.up" uuid "43ba9e17-b486-4c59-aece-9c904d503741" {
+          field = "state"
+          in = ["up"]
+        }
+      }
+    }
+  }
+  box root : group id "root" uuid "d4cdfd2a-e58a-458f-a560-991199b144be" {
+    box layout : map id "root.layout" uuid "01e9702a-b48d-4872-a781-e8922c70291d" {
+      dir = "col"
+      align = "stretch"
+    }
+    box title : rect id "title" uuid "36e2ec7c-0dee-4931-ad6d-3968db004359" {
+      h = 28
+      fill = [29, 34, 43]
+      box layout : map id "title.layout" uuid "89273d40-638a-4924-a15e-3a7e58fcfa3c" {
+        dir = "row"
+        align = "stretch"
+      }
+      box title-pad : group id "title-pad" uuid "03378595-b907-4ce9-afe0-35c017a964bf" {
+        w = 12
+      }
+      box title-text : text id "title-text" uuid "817abbf2-10c3-4a3e-a2ec-14575aa980f0" {
+        grow = 1
+        text = "COS  from a scene file, no Electron"
+      }
+      box close : button id "close" uuid "68b1a67f-d5a2-4372-ae7e-e43797e61436" {
+        w = 44
+        label = "x"
+        on = "close"
+        fill = [29, 34, 43]
+        hover_fill = [139, 42, 42]
+      }
+    }
+    box head : group id "head" uuid "fcdd72bc-81ac-4ef2-a905-29dd4f0f6121" {
+      h = 36
+      box layout : map id "head.layout" uuid "d82975db-7661-409c-a12f-1c87fa48355a" {
+        dir = "row"
+        align = "center"
+      }
+      box head-pad : group id "head-pad" uuid "5e864663-0718-477a-a835-87195e762d2d" {
+        w = 14
+        h = 1
+      }
+      box summary : text id "summary" uuid "90752093-3452-406e-a331-519d587d90eb" {
+        grow = 1
+        h = 36
+        text = "{systems.count} systems   {systems.up} up"
+        color = [138, 147, 163]
+      }
+      box refresh : button id "refresh" uuid "885d7d96-fc85-47ad-a6e7-03de19658203" {
+        w = 96
+        h = 24
+        label = "Refresh"
+        on = "refresh"
+        fill = [45, 53, 64]
+        hover_fill = [59, 70, 86]
+      }
+      box head-end : group id "head-end" uuid "d910e5d0-dcf6-4713-aa48-dcc0aebe1330" {
+        w = 14
+        h = 1
+      }
+    }
+    box systems : list id "systems" uuid "f808af7f-0741-48a1-aa7b-7a0e98f9bf5a" {
+      grow = 1
+      each = "systems"
+      row = 30
+      box layout : map id "systems.layout" uuid "3e68e06b-97c4-4232-abd5-5099cadebdda" {
+        dir = "row"
+        align = "center"
+      }
+      box dot-pad : group id "dot-pad" uuid "1562a1ad-a916-4baf-a98f-f2b1c09c334e" {
+        w = 16
+        h = 1
+      }
+      box dot-up : rect id "dot-up" uuid "659eeabd-3334-4f2d-ade2-c9c3a646a7f6" {
+        w = 10
+        h = 10
+        fill = [63, 185, 80]
+        box when : map id "dot-up.when" uuid "c06fcc2e-7afa-4b73-ac70-d0a9b97c42a0" {
+          field = "state"
+          in = ["up"]
+        }
+      }
+      box dot-declared : rect id "dot-declared" uuid "25ef141b-3cdf-40cc-acab-2a421b1e5912" {
+        w = 10
+        h = 10
+        fill = [110, 118, 129]
+        box when : map id "dot-declared.when" uuid "36418723-dcb1-4cc0-a34b-fb7d26013f22" {
+          field = "state"
+          in = ["declared"]
+        }
+      }
+      box dot-other : rect id "dot-other" uuid "d04f9fe1-4c9a-4f0f-a655-5d7d06f59e46" {
+        w = 10
+        h = 10
+        fill = [210, 153, 34]
+        box when : map id "dot-other.when" uuid "f9d69465-8579-4da5-a9cd-7c795ecb9f41" {
+          field = "state"
+          in = ["desktop", "stopped", "down", "failed", "crashed", "starting", "degraded", "paused"]
+        }
+      }
+      box name-pad : group id "name-pad" uuid "50a1a1c5-4bbb-4b37-a7e7-ab9bde1535d1" {
+        w = 10
+        h = 1
+      }
+      box name : text id "name" uuid "eac5a7fb-a79c-4683-a75a-ef53bd707324" {
+        grow = 1
+        h = 30
+        text = "{name}"
+      }
+      box state : text id "state" uuid "e0b08db3-5ffa-454b-a02e-936f0fe4bd84" {
+        w = 130
+        h = 30
+        text = "{state}"
+        color = [138, 147, 163]
+      }
+      box port : text id "port" uuid "694e7e55-398b-4913-a6d8-3ea178dd778c" {
+        w = 90
+        h = 30
+        text = "{port}"
+        color = [138, 147, 163]
+      }
+      box act : group id "act" uuid "5b600aa9-385f-42ee-aff2-a2955f841e67" {
+        w = 96
+        h = 22
+        box start : button id "start" uuid "02e0f84d-8261-43a4-a21a-2c19c80f689c" {
+          x = 0
+          y = 0
+          w = 96
+          h = 22
+          label = "Start"
+          on = "post systems /api/cos/systems/{name}/start"
+          fill = [45, 53, 64]
+          hover_fill = [59, 70, 86]
+          box when : map id "start.when" uuid "b37582f6-1c04-46b0-a5c5-addb03a73fb3" {
+            field = "state"
+            in = ["declared", "stopped", "down", "failed", "crashed"]
+          }
+        }
+        box stop : button id "stop" uuid "715f8761-7b23-4875-ac5b-3c7e5896d013" {
+          x = 0
+          y = 0
+          w = 96
+          h = 22
+          label = "Stop"
+          on = "post systems /api/cos/systems/{name}/stop"
+          confirm = "Sure?"
+          fill = [45, 53, 64]
+          hover_fill = [59, 70, 86]
+          box when : map id "stop.when" uuid "2eea3991-46fa-4130-ac2b-37f13a63b2e7" {
+            field = "state"
+            in = ["up", "starting", "degraded"]
+          }
+        }
+      }
+      box row-end : group id "row-end" uuid "a5a077c8-28e8-4e55-a51c-d3ed5eb16dfb" {
+        w = 14
+        h = 1
+      }
+    }
+    box foot : rect id "foot" uuid "4301bb30-a817-43a0-ac3e-4aa74f288894" {
+      h = 28
+      fill = [29, 34, 43]
+      box layout : map id "foot.layout" uuid "34f6f67f-9f1f-4804-af3e-2997aaf15dd9" {
+        dir = "row"
+        align = "stretch"
+      }
+      box foot-pad : group id "foot-pad" uuid "577e99a1-92fd-4bc6-a0bc-392080d471f2" {
+        w = 12
+      }
+      box status : text id "status" uuid "fd1d2daa-fb18-43d8-ae2f-39417e83e347" {
+        grow = 1
+        text = "{status}"
+        color = [138, 147, 163]
+      }
+    }
+  }
+}

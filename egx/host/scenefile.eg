@@ -1,36 +1,71 @@
-// egx/host/scenefile.eg — a scene read from a file at run time (decision D2, the scene format on disk; LG1's exit test).
+// egx/host/scenefile.eg — a scene read from an .eg file of boxes at run time (decision D2, the scene format on disk; LG1's exit test).
 // James Brooks, 2026-12-02: "like this is to replace the way you make a ui. each element can be a compartment, each layer gated. like this is
-// ours to make powerful. this is something new. invented. like the editor can edit the ui in realtime. lets get it built"
-// The format: a .scene file is a node file in its JSON form (Nexus's node law: data and options outside the code; JSON is valid YAML, so Nexus
-// reads it too), holding exactly the typed data scene.eg defines (SPEC §2.1). Emerge reads it with its own parse_json; no embedded interpreter.
-// A file that cannot be read, or holds a scene scene.eg refuses, is never shown: the caller keeps the last good scene and says why.
+// ours to make powerful. this is something new. invented. like the editor can edit the ui in realtime. lets get it built" · "i want it just to
+// be .eg files to open the ul." · "<cie>/json.eg hell no. no json."
+// The format: his own boxes (emerge/kinds/box.eg, carried inside emerge.exe as <emerge>/box.eg). The file's top box is the scene (kind scene:
+// its fields egx, w, h, background); each element is a box whose kind is its type and whose id is its id; the boxes inside an element are its
+// children, in order; a box of kind map is a field of its parent holding a map, named by the box's name (layout, border, when, sources,
+// defaults). Values are explicit: "strings", numbers, true, false, null, [lists]. A file that cannot be read, or holds a scene scene.eg
+// refuses, is never shown: the caller keeps the last good scene and says why. Writing it back (the UI builder) keeps every uuid.
 // Native subset: yes.
-//   read_text(path) → the file's text, or null when there is none
-//   parse(text)     → { ok, scene, why }    ok only for a scene scene.validate finds no problem in
-//   load(path)      → { ok, scene, why, text }
+//   read_text(path)  → the file's text, or null when there is none
+//   parse(text)      → { ok, scene, boxes, why }    ok only for a scene scene.validate finds no problem in
+//   load(path)       → { ok, scene, boxes, why, text }
+//   scene_of(top)    → the scene map scene.eg draws, from the top box
 use "../core/scene.eg" as sc
+use "<emerge>/box.eg" as box
 
 fn read_text(path) {
   if not path_exists(path) { return null }
   return read_file(path)
 }
 
-fn parse(text) {
-  var s = null
-  try {
-    s = parse_json(text)
-  } else e {
-    return { ok: false, scene: null, why: "the scene file is not readable data: " + str(e.message) }
+/** a box of kind map → the map it holds (its fields, and its map boxes as maps) */
+fn map_of(b) {
+  var m = {}
+  for k in b.order { m[k] = b.fields[k] }
+  for c in b.boxes { m[c.name] = map_of(c) }
+  return m
+}
+
+/** an element box → the element: { id, type, …fields, its maps, children } */
+fn element_of(b) {
+  var e = { id: b.id, type: b.kind }
+  for k in b.order { e[k] = b.fields[k] }
+  var kids = []
+  for c in b.boxes {
+    if c.kind == "map" { e[c.name] = map_of(c) } else { kids = push(kids, element_of(c)) }
   }
-  if type_of(s) != "map" { return { ok: false, scene: null, why: "a scene file holds one scene (a map), got " + type_of(s) } }
+  if len(kids) > 0 { e.children = kids }
+  return e
+}
+
+fn scene_of(top) {
+  var s = {}
+  for k in top.order {
+    if k != "w" and k != "h" { s[k] = top.fields[k] }
+  }
+  s.size = { w: get(top.fields, "w", 0), h: get(top.fields, "h", 0) }
+  for c in top.boxes {
+    if c.kind == "map" { s[c.name] = map_of(c) } else { s.root = element_of(c) }
+  }
+  return s
+}
+
+fn parse(text) {
+  let r = box.parse(text, [])
+  if not r.ok { return { ok: false, scene: null, boxes: [], why: "the scene file: " + r.why } }
+  if len(r.boxes) != 1 or r.boxes[0].kind != "scene" { return { ok: false, scene: null, boxes: r.boxes, why: "a scene file holds one box of kind scene" } }
+  let s = scene_of(r.boxes[0])
+  if not has(s, "root") { return { ok: false, scene: null, boxes: r.boxes, why: "the scene box holds no element (its root)" } }
   let errs = sc.validate(s)
-  if len(errs) > 0 { return { ok: false, scene: null, why: join(map(errs, fn(x) = str(x)), "; ") } }
-  return { ok: true, scene: s, why: "" }
+  if len(errs) > 0 { return { ok: false, scene: null, boxes: r.boxes, why: join(map(errs, fn(x) = str(x)), "; ") } }
+  return { ok: true, scene: s, boxes: r.boxes, why: "" }
 }
 
 fn load(path) {
   let t = read_text(path)
-  if t == null { return { ok: false, scene: null, why: "no scene file at " + path, text: null } }
+  if t == null { return { ok: false, scene: null, boxes: [], why: "no scene file at " + path, text: null } }
   var r = parse(t)
   r.text = t
   return r

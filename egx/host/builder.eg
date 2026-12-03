@@ -1,0 +1,359 @@
+// egx/host/builder.eg — the UI builder v0: a scene's boxes edited in place, in the player's window, saved to its .eg file (LG3, first slice).
+// James Brooks, 2026-12-02: "maybe we should be making the ui builder first. wouldn't that be higher leverage?" · "i want it just to be .eg files
+// to open the ul." · "<cie>/json.eg hell no. no json. then continue what you were doing. i want the ui builder." · "focus on this. 1. The UI
+// builder." Before it: "i want to be able to design it with copilot. like i do you. where i critisize the hell out of it. but i also want to be
+// able to built it myself using a ui".
+// The panel is itself EGX elements (a scene drawing the tool that edits scenes). Click an element in the scene: it is selected and outlined;
+// its fields are listed (a map's as "layout.dir"). Click a field: the edit line holds "name = value"; change it, Enter: set, checked, saved.
+// "name =" with nothing after removes the field; "layout.dir = \"row\"" makes the map box when there is none. + adds an element of that type
+// inside the selected one (a group, rect or list) or after it; Delete removes it; Parent selects the one around it. Every change is the whole
+// file checked by the scene's own rules before it is written: a change the scene refuses is never saved, and the status line says why.
+// The coder's part: this file and the build mode in apps/play.eg; the direction and the calls are his. Native subset: yes.
+use "<emerge>/box.eg" as box
+
+let P = "egx-build"                                              // the panel's ids start with this; a click on them is the builder's
+let INPUT = "egx-build-value"
+let W = 380
+let CONTAINERS = ["group", "rect", "list"]
+
+fn starts(s, p) = len(s) >= len(p) and slice(s, 0, len(p)) == p
+
+/** an item's element id: a list row's "#n" taken off */
+fn base_id(id) {
+  let k = find_text(id, "#")
+  if k < 0 { return id }
+  return slice(id, 0, k)
+}
+
+fn hex(raw) {
+  let d = "0123456789abcdef"
+  var h = ""
+  for x in raw { h = h + slice(d, idiv(x, 16), idiv(x, 16) + 1) + slice(d, x % 16, x % 16 + 1) }
+  return h
+}
+
+fn new_uuid(seed) {
+  let h = hex(sha256("egx-build:" + seed + ":" + str(now_ms())))
+  return slice(h, 0, 8) + "-" + slice(h, 8, 12) + "-4" + slice(h, 13, 16) + "-a" + slice(h, 17, 20) + "-" + slice(h, 20, 32)
+}
+
+fn mk(name, kind, id) = { name: name, kind: kind, id: id, uuid: new_uuid(id), adapts: [], fields: {}, order: [], boxes: [], text: null, line: 0 }
+
+fn put_field(b, k, v) {
+  var bb = b
+  if not has(bb.fields, k) { bb.order = push(bb.order, k) }
+  bb.fields[k] = v
+  return bb
+}
+
+fn drop_field(b, k) {
+  var bb = b
+  var f = {}
+  for x in b.order { if x != k { f[x] = b.fields[x] } }
+  bb.fields = f
+  bb.order = filter(b.order, fn(x) = x != k)
+  return bb
+}
+
+/** the element box an item belongs to: its id, else the longest id it starts with (a button's label item, a row's suffix) */
+fn owner(boxes, item_id) {
+  var c = base_id(item_id)
+  while len(c) > 0 {
+    let b = box.find(boxes, c)
+    if b != null and b.kind != "map" { return c }
+    let k = last_dot(c)
+    if k < 0 { return "" }
+    c = slice(c, 0, k)
+  }
+  return ""
+}
+
+fn box_of(boxes, id) = box.find(boxes, id)
+
+fn last_dot(s) {
+  var k = -1
+  for i in 0..len(s) { if slice(s, i, i + 1) == "." { k = i } }
+  return k
+}
+
+fn all_ids(boxes) {
+  var out = []
+  for b in boxes {
+    out = push(out, b.id)
+    for x in all_ids(b.boxes) { out = push(out, x) }
+  }
+  return out
+}
+
+/** the box (by id) whose boxes hold the box with this id, or null at the top */
+fn parent_of(boxes, id) {
+  for b in boxes {
+    for c in b.boxes { if c.id == id { return b } }
+    let p = parent_of(b.boxes, id)
+    if p != null { return p }
+  }
+  return null
+}
+
+/** the tree with the box of this id replaced by nb */
+fn replace_box(boxes, id, nb) {
+  var out = []
+  for b in boxes {
+    if b.id == id { out = push(out, nb) }
+    else {
+      var c = b
+      c.boxes = replace_box(b.boxes, id, nb)
+      out = push(out, c)
+    }
+  }
+  return out
+}
+
+fn remove_box(boxes, id) {
+  var out = []
+  for b in boxes {
+    if b.id != id {
+      var c = b
+      c.boxes = remove_box(b.boxes, id)
+      out = push(out, c)
+    }
+  }
+  return out
+}
+
+/** nb put inside the box of this id: after the box `after` when it is one of its boxes, else last */
+fn insert_in(boxes, parent_id, after, nb) {
+  let p = box.find(boxes, parent_id)
+  var kids = []
+  var placed = false
+  for c in p.boxes {
+    kids = push(kids, c)
+    if c.id == after and not placed {
+      kids = push(kids, nb)
+      placed = true
+    }
+  }
+  if not placed { kids = push(kids, nb) }
+  var np = p
+  np.boxes = kids
+  return replace_box(boxes, parent_id, np)
+}
+
+/** the root element: the scene box's first box that is not a map */
+fn root_id(boxes) {
+  for c in boxes[0].boxes { if c.kind != "map" { return c.id } }
+  return ""
+}
+
+// ── what a field edit does ──
+
+/** the line "name = value" applied to the selected box: { ok, boxes, why, said } */
+fn apply(boxes, sel, line) {
+  if sel == "" { return { ok: false, boxes: boxes, why: "select an element first (click it)" } }
+  let eq = find_text(line, "=")
+  if eq < 1 { return { ok: false, boxes: boxes, why: "write name = value" } }
+  let name = trim(slice(line, 0, eq))
+  let raw = trim(slice(line, eq + 1, len(line)))
+  let b = box.find(boxes, sel)
+  if b == null { return { ok: false, boxes: boxes, why: "the selected element is gone" } }
+  let dot = find_text(name, ".")
+  var target = b
+  var field = name
+  if dot > 0 {                                                   // a map's field: its map box, made when there is none
+    let m = slice(name, 0, dot)
+    field = slice(name, dot + 1, len(name))
+    var mb = null
+    for c in b.boxes { if c.kind == "map" and c.name == m { mb = c } }
+    if mb == null {
+      if raw == "" { return { ok: false, boxes: boxes, why: m + " has no " + field } }
+      var nb = b
+      let made = mk(m, "map", sel + "." + m)
+      nb.boxes = append(b.boxes, made)
+      let bs = replace_box(boxes, sel, nb)
+      return apply(bs, sel, line)
+    }
+    target = mb
+  }
+  if raw == "" {
+    if not has(target.fields, field) { return { ok: false, boxes: boxes, why: name + " is not set" } }
+    var t = drop_field(target, field)
+    var bs = replace_box(boxes, target.id, t)
+    if dot > 0 and len(t.order) == 0 and len(t.boxes) == 0 { bs = remove_box(bs, t.id) }   // a map left empty goes
+    return { ok: true, boxes: bs, why: "", said: name + " removed" }
+  }
+  let v = box.value(raw)
+  if not v.ok { return { ok: false, boxes: boxes, why: name + " " + v.why } }
+  return { ok: true, boxes: replace_box(boxes, target.id, put_field(target, field, v.v)), why: "", said: name + " set" }
+}
+
+fn append(xs, x) = push(xs, x)
+
+fn fresh_id(boxes, kind) {
+  let ids = all_ids(boxes)
+  var n = 1
+  while ids contains (kind + "-" + str(n)) { n = n + 1 }
+  return kind + "-" + str(n)
+}
+
+/** a new element of this type with what it needs to be valid and seen */
+fn new_element(boxes, kind) {
+  let id = fresh_id(boxes, kind)
+  var b = mk(replace(id, "-", "_"), kind, id)
+  if kind == "text" {
+    b = put_field(put_field(put_field(b, "h", 24), "text", "New text"), "color", [238, 238, 255])
+  } else if kind == "rect" {
+    b = put_field(put_field(put_field(b, "h", 40), "fill", [30, 30, 58]), "radius", 6)
+  } else if kind == "group" {
+    b = put_field(b, "h", 24)
+  } else if kind == "button" {
+    b = put_field(put_field(put_field(put_field(put_field(put_field(b, "w", 120), "h", 32), "label", "Button"), "on", "refresh"), "fill", [12, 44, 62]), "color", [238, 238, 255])
+  } else if kind == "input" {
+    b = put_field(put_field(put_field(put_field(put_field(put_field(b, "h", 32), "name", id), "on", "refresh"), "placeholder", "Type here"), "fill", [8, 8, 20]), "color", [238, 238, 255])
+  }
+  return b
+}
+
+/** an element added inside the selected container, or after the selected element; { ok, boxes, id, why } */
+fn add(boxes, sel, kind) {
+  var at = sel
+  if at == "" { at = root_id(boxes) }
+  let b = box.find(boxes, at)
+  if b == null { return { ok: false, boxes: boxes, id: "", why: "nothing to add into" } }
+  let nb = new_element(boxes, kind)
+  if CONTAINERS contains b.kind { return { ok: true, boxes: insert_in(boxes, at, "", fit_to(nb, b)), id: nb.id, why: "" } }
+  let p = parent_of(boxes, at)
+  return { ok: true, boxes: insert_in(boxes, p.id, at, fit_to(nb, p)), id: nb.id, why: "" }
+}
+
+/** a new element sized for where it goes: along a row it has a width, down a column a height; across a stretched layout neither */
+fn fit_to(nb, parent) {
+  var dir = "col"
+  var align = ""
+  for c in parent.boxes {
+    if c.kind == "map" and c.name == "layout" {
+      dir = str(get(c.fields, "dir", "col"))
+      align = str(get(c.fields, "align", ""))
+    }
+  }
+  var along = "h"
+  var across = "w"
+  if dir == "row" {
+    along = "w"
+    across = "h"
+  }
+  var b = nb
+  if not has(b.fields, along) { b = put_field(b, along, 120) }
+  if align == "stretch" and has(b.fields, across) { b = drop_field(b, across) }
+  return b
+}
+
+fn delete(boxes, sel) {
+  if sel == "" or sel == root_id(boxes) { return { ok: false, boxes: boxes, why: "the root stays (select something inside it)" } }
+  return { ok: true, boxes: remove_box(boxes, sel), why: "" }
+}
+
+fn parent(boxes, sel) {
+  let p = parent_of(boxes, sel)
+  if p == null or p.kind == "scene" { return sel }
+  return p.id
+}
+
+/** the file's text again: its opening comment lines kept, then the boxes */
+fn text_of(old_text, boxes) {
+  var head = ""
+  for l in split(old_text, "\n") {
+    if starts(trim(l), "box ") { return head + box.write(boxes) }
+    head = head + l + "\n"
+  }
+  return box.write(boxes)
+}
+
+// ── the panel: EGX elements ──
+
+fn txt(id, s, c, size) = { id: P + "-" + id, type: "text", h: 8 * size + 8, text: s, color: c, size: size }
+
+/** a button: in a column its height (w 0), in a stretched row its width (the row gives the height) */
+fn btn(id, label, does, w) {
+  var b = { id: P + "-" + id, type: "button", label: label, on: does, size: 1, radius: 4, fill: [24, 24, 48], hover_fill: [36, 52, 84],
+    color: [208, 212, 240] }
+  if w > 0 { b.w = w } else { b.h = 22 }
+  return b
+}
+
+fn row_of(id, kids) = { id: P + "-" + id, type: "group", h: 22, layout: { dir: "row", align: "stretch", gap: 4 }, children: kids }
+
+fn space(id, h) = { id: P + "-" + id, type: "group", h: h }
+
+/** "name = value" for each field of the box, and each field of its map boxes as "map.name" */
+fn field_lines(b) {
+  var out = []
+  for k in b.order { out = push(out, k + " = " + box.show(b.fields[k])) }
+  for c in b.boxes {
+    if c.kind == "map" { for k in c.order { out = push(out, c.name + "." + k + " = " + box.show(c.fields[k])) } }
+  }
+  return out
+}
+
+fn panel(boxes, sel, status) {
+  var kids = [txt("title", "Builder", [238, 238, 255], 2), txt("file", "click an element; click a field; Enter sets it", [116, 118, 160], 1), space("g0", 6)]
+  if sel == "" {
+    kids = push(kids, txt("none", "Nothing selected.", [208, 212, 240], 2))
+  } else {
+    let b = box.find(boxes, sel)
+    if b != null {
+      kids = push(kids, txt("sel", fit(b.id, 26), [238, 238, 255], 2))
+      kids = push(kids, txt("kind", b.kind + " . " + str(len(filter(b.boxes, fn(c) = c.kind != "map"))) + " inside", [116, 118, 160], 1))
+      kids = push(kids, space("g1", 4))
+      var i = 0
+      for l in field_lines(b) {
+        if i < 16 { kids = push(kids, btn("f" + str(i), fit(l, 58), "build-edit " + str(i), 0)) }
+        if i < 16 { kids = push(kids, space("fg" + str(i), 2)) }
+        i = i + 1
+      }
+      if i > 16 { kids = push(kids, txt("more", str(i - 16) + " more (set them by name below)", [116, 118, 160], 1)) }
+    }
+  }
+  kids = push(kids, space("g2", 6))
+  kids = push(kids, { id: INPUT, type: "input", h: 30, name: INPUT, placeholder: "name = value, then Enter", on: "build-apply", size: 1, radius: 4,
+    fill: [8, 8, 20], border: { width: 1, color: [17, 89, 114] }, color: [238, 238, 255] })
+  kids = push(kids, space("g3", 6))
+  kids = push(kids, row_of("adds", [btn("add-text", "+text", "build-add text", 56), btn("add-rect", "+rect", "build-add rect", 56),
+    btn("add-group", "+group", "build-add group", 62), btn("add-button", "+button", "build-add button", 74), btn("add-input", "+input", "build-add input", 66)]))
+  kids = push(kids, space("g4", 4))
+  kids = push(kids, row_of("acts", [btn("parent", "Parent", "build-parent", 80), btn("delete", "Delete", "build-delete", 80),
+    btn("deselect", "Deselect", "build-deselect", 92)]))
+  kids = push(kids, { id: P + "-push", type: "group", grow: 1 })
+  kids = push(kids, { id: P + "-status", type: "text", h: 40, wrap: true, size: 1, text: status, color: [138, 140, 170] })
+  return { id: P, type: "rect", w: W, fill: [14, 14, 30], border: { width: 1, color: [32, 32, 58] }, layout: { dir: "col", align: "stretch", pad: 10 },
+    children: kids }
+}
+
+fn fit(s, n) {
+  if len(s) <= n { return s }
+  return slice(s, 0, n - 2) + ".."
+}
+
+/** the scene with the panel at its right */
+fn wrap(scene, boxes, sel, status) {
+  var s = clone(scene)
+  var r = clone(scene.root)
+  r.grow = 1
+  r.w = null
+  s.root = { id: P + "-frame", type: "group", layout: { dir: "row", align: "stretch" }, children: [drop_nulls(r), panel(boxes, sel, status)] }
+  return s
+}
+
+fn drop_nulls(m) {
+  var out = {}
+  for k in keys(m) { if m[k] != null { out[k] = m[k] } }
+  return out
+}
+
+/** the line a field edit starts from: "name = value" of the field shown at this place */
+fn line_at(boxes, sel, i) {
+  let b = box.find(boxes, sel)
+  if b == null { return "" }
+  let ls = field_lines(b)
+  if i < 0 or i >= len(ls) { return "" }
+  return ls[i]
+}
