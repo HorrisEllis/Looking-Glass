@@ -345,7 +345,7 @@ fn line_of(el, sz, vars, path) {
 fn text_lines(el, w, vars, path) {
   let sz = text_size(el, vars, path)
   let s = tx.plain(bind(el.text))
-  if has(el, "wrap") and el.wrap { return tx.wrap(s, idiv(w, 6 * sz)) }
+  if has(el, "wrap") and el.wrap { return tx.wrap_px(s, w, sz) }
   return [s]
 }
 
@@ -458,10 +458,10 @@ fn natural_w(el, maxw, vars, path) {
   if t == "text" {
     let sz = text_size(el, vars, path)
     var most = 0
-    for ln in text_lines(el, maxw, vars, path) { most = max(most, len(ln) * 6 * sz) }
+    for ln in text_lines(el, maxw, vars, path) { most = max(most, tx.width(ln, sz)) }
     return min(most, maxw)
   }
-  if t == "button" { return min(maxw, len(bind(el.label)) * 6 * text_size(el, vars, path) + 24) }
+  if t == "button" { return min(maxw, tx.width(bind(el.label), text_size(el, vars, path)) + 24) }
   if not has(el, "children") { return 0 }
   let lay = lay_of(el)
   if lay == null { return 0 }
@@ -671,7 +671,7 @@ fn place_input(el, x, y, w, h, vars, path) {
   }
   put_item({ type: "text", id: id + ".text", x: x + 14, y: y, w: max(w - 28, 0), h: h, text: shown, c: c, scale: sz, center: false, end: false,
              lines: null, line: 11 * sz, maps: null })
-  put_item({ type: "rect", id: id + ".caret", x: x + 14 + len(v) * 6 * sz, y: y + idiv(h - 8 * sz, 2), w: 2, h: 8 * sz, radius: 0, opacity: 255,
+  put_item({ type: "rect", id: id + ".caret", x: x + 14 + tx.width(v, sz), y: y + idiv(h - 8 * sz, 2), w: 2, h: 8 * sz, radius: 0, opacity: 255,
              fill: { kind: "solid", c: 0xeeeeff, a: 255 }, border: null, shadow: null, maps: null })
   return null
 }

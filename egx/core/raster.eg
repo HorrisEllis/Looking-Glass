@@ -151,10 +151,10 @@ fn draw_text(it) {
   if fits < 1 { return null }
   if has(it, "lines") and it.lines != null {                // wrapped: line after line from the top, each in its line's height
     let off = idiv(it.line - 7 * it.scale, 2)
-    for i, ln in it.lines { draw_line(it, tx.fit(ln, fits), it.y + i * it.line + off) }
+    for i, ln in it.lines { draw_line(it, tx.fit_px(ln, it.w, it.scale), it.y + i * it.line + off) }
     return null
   }
-  draw_line(it, tx.fit(it.text, fits), it.y + idiv(it.h - 7 * it.scale, 2))
+  draw_line(it, tx.fit_px(it.text, it.w, it.scale), it.y + idiv(it.h - 7 * it.scale, 2))
   return null
 }
 

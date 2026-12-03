@@ -2,12 +2,117 @@
 // 2026-12-02, the demo (cos-ui): his "nothing exists until proven. like need the electron replacement."
 use "./font.eg" as font
 use "./fb.eg" as fb
+use "./ttf.eg" as T
+use "./color.eg" as col
+
+// ── a real typeface (2026-12-02, his "It needs to look at good as it was." · "The font yes. Use the same as the other?") ──
+// use_font(path) loads a TrueType face; from then on text is measured by its advances and drawn smooth. An em is 8 px per scale (scale 2: 16 px,
+// as COS's Electron screens). Glyphs for ASCII at scales 1 to 3 are drawn once, at load, before the player's gate (module state made inside a
+// pass would be freed with it, L-045); any other is drawn when needed and not kept. With no face loaded, the 5 x 8 bitmap font as before.
+var face = null
+var cache = {}
+
+fn em_px(scale) = 8 * scale
+
+fn use_font(path) {
+  face = T.load(path)
+  cache = {}
+  for sc in [1, 2, 3] {
+    for code in 32..127 { cache[str(sc) + ":" + str(code)] = glyph_now(code, sc) }
+  }
+  return face
+}
+
+fn glyph_now(code, scale) {
+  let g = T.glyph_of(face, code)
+  let m = T.mask(face, g, em_px(scale))
+  m.adv = T.advance(face, g) * em_px(scale) / face.upem
+  return m
+}
+
+fn glyph(code, scale) {
+  let k = str(scale) + ":" + str(code)
+  if has(cache, k) { return cache[k] }
+  return glyph_now(code, scale)
+}
 
 /** the width in pixels the text takes at this scale */
-fn width(s, scale) = byte_len(s) * font.CELL_W * scale
+fn width(s, scale) {
+  if face == null { return byte_len(s) * font.CELL_W * scale }
+  var w = 0
+  for c in bytes(s) { w = w + glyph(c, scale).adv }
+  return floor(w + 0.5)
+}
 
 /** s drawn with its top-left at (x, y) in colour c (0xRRGGBB); clipped to the framebuffer */
 fn draw(x, y, s, c, scale) {
+  if face == null { return draw_bitmap(x, y, s, c, scale) }
+  let base = y + floor(6.5 * scale + 0.5)                      // the baseline where the bitmap font's caps end, so boxes stay as laid out
+  var pen = x
+  let fw = fb.w()
+  let fh = fb.h()
+  for code in bytes(s) {
+    let m = glyph(code, scale)
+    let gx = floor(pen + 0.5) + m.left
+    let gy = base + m.top
+    for yy in 0..m.h {
+      let py = gy + yy
+      if py >= 0 and py < fh {
+        for xx in 0..m.w {
+          let k = m.a[yy * m.w + xx]
+          let px = gx + xx
+          if k > 0 and px >= 0 and px < fw {
+            if k >= 255 { fb.put(px, py, c) } else { fb.put(px, py, col.blend(fb.get(px, py), c, k)) }
+          }
+        }
+      }
+    }
+    pen = pen + m.adv
+  }
+  return null
+}
+
+/** s as lines no wider than w pixels (the face's widths; without a face, wrap by characters as before) */
+fn wrap_px(s, w, scale) {
+  if face == null { return wrap(s, idiv(w, 6 * scale)) }
+  if s == "" { return [] }
+  var lines = []
+  for para in split(s, "\n") {
+    var cur = ""
+    for word in split(para, " ") {
+      var wd = word
+      while width(wd, scale) > w and len(wd) > 1 {          // a word wider than the line: cut where it fits
+        if len(cur) > 0 {
+          lines = push(lines, cur)
+          cur = ""
+        }
+        var k = len(wd) - 1
+        while k > 1 and width(slice(wd, 0, k), scale) > w { k = k - 1 }
+        lines = push(lines, slice(wd, 0, k))
+        wd = slice(wd, k, len(wd))
+      }
+      if len(cur) == 0 { cur = wd }
+      else if width(cur + " " + wd, scale) <= w { cur = cur + " " + wd }
+      else {
+        lines = push(lines, cur)
+        cur = wd
+      }
+    }
+    lines = push(lines, cur)
+  }
+  return lines
+}
+
+/** s cut to fit w pixels, ".." when cut (without a face, by characters as before) */
+fn fit_px(s, w, scale) {
+  if face == null { return fit(s, idiv(w, 6 * scale)) }
+  if width(s, scale) <= w { return s }
+  var k = len(s)
+  while k > 0 and width(slice(s, 0, k) + "..", scale) > w { k = k - 1 }
+  return slice(s, 0, k) + ".."
+}
+
+fn draw_bitmap(x, y, s, c, scale) {
   let b = bytes(s)
   let n = byte_len(s)
   for i in 0..n {

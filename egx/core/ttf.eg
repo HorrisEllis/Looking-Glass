@@ -1,0 +1,377 @@
+// egx/core/ttf.eg — TrueType fonts read and drawn in Emerge: the outlines from the file, smooth (anti-aliased) glyphs, no other library.
+// James Brooks, 2026-12-02: "its laggy uo. also fonts are a great thing to add. or import." · "Okay so that is a toy. It needs to look at good
+// as it was." · "The font yes. Use the same as the other?" (Space Grotesk and DM Mono, as COS's Electron screens; the .ttf files his yes to
+// download, OFL, fonts/LICENSE-*.txt). Native subset: yes.
+//   load(path) → face    { upem, ascent, descent, gap, ... } read from head, hhea, maxp, hmtx, cmap (format 4), loca, glyf
+//   glyph_of(face, code) → the glyph index (0 when the font has none)
+//   advance(face, g) → its advance in font units
+//   mask(face, g, px) → { w, h, left, top, a }   the glyph's coverage at an em of px pixels: a is w × h alphas 0..255, row by row;
+//                                                left/top place it from the pen (top is from the baseline, up negative)
+// The coverage is the exact area each pixel's square has inside the outline (accumulated signed area, the method of font-rs): quadratic
+// curves flattened to lines first. No hinting, no kerning yet.
+
+fn u8(b, o) = b[o]
+fn u16(b, o) = b[o] * 256 + b[o + 1]
+fn i16(b, o) {
+  let v = u16(b, o)
+  if v >= 32768 { return v - 65536 }
+  return v
+}
+fn u32(b, o) = u16(b, o) * 65536 + u16(b, o + 2)
+
+fn tag_at(b, o) = utf8(slice(b, o, o + 4))
+
+fn load(path) {
+  let b = read_bytes(path)
+  let nt = u16(b, 4)
+  var t = {}
+  for i in 0..nt {
+    let r = 12 + 16 * i
+    t[tag_at(b, r)] = u32(b, r + 8)
+  }
+  for need in ["head", "hhea", "maxp", "hmtx", "cmap", "loca", "glyf"] {
+    if not has(t, need) { raise("ttf.load: " + path + " has no " + need + " table (a TrueType font with outlines is needed)") }
+  }
+  let head = t.head
+  let hhea = t.hhea
+  var f = { b: b, t: t, path: path, upem: u16(b, head + 18), long_loca: i16(b, head + 50) == 1, glyphs: u16(b, t.maxp + 4),
+    ascent: i16(b, hhea + 4), descent: i16(b, hhea + 6), gap: i16(b, hhea + 8), nhm: u16(b, hhea + 34), cmap4: -1 }
+  // cmap: the Windows Unicode BMP subtable (3, 1), format 4
+  let cm = t.cmap
+  let n = u16(b, cm + 2)
+  for i in 0..n {
+    let r = cm + 4 + 8 * i
+    let plat = u16(b, r)
+    let enc = u16(b, r + 2)
+    let off = cm + u32(b, r + 4)
+    if f.cmap4 < 0 and ((plat == 3 and enc == 1) or plat == 0) and u16(b, off) == 4 { f.cmap4 = off }
+  }
+  if f.cmap4 < 0 { raise("ttf.load: " + path + " has no format 4 character map") }
+  return f
+}
+
+fn glyph_of(f, code) {
+  let b = f.b
+  let o = f.cmap4
+  let segs = idiv(u16(b, o + 6), 2)
+  let ends = o + 14
+  let starts = ends + segs * 2 + 2
+  let deltas = starts + segs * 2
+  let ranges = deltas + segs * 2
+  for i in 0..segs {
+    if code <= u16(b, ends + i * 2) {
+      let s = u16(b, starts + i * 2)
+      if code < s { return 0 }
+      let ro = u16(b, ranges + i * 2)
+      if ro == 0 { return (code + u16(b, deltas + i * 2)) % 65536 }
+      let at = ranges + i * 2 + ro + (code - s) * 2
+      let g = u16(b, at)
+      if g == 0 { return 0 }
+      return (g + u16(b, deltas + i * 2)) % 65536
+    }
+  }
+  return 0
+}
+
+fn advance(f, g) {
+  var i = g
+  if i >= f.nhm { i = f.nhm - 1 }
+  return u16(f.b, f.t.hmtx + 4 * i)
+}
+
+fn glyph_span(f, g) {
+  var a = 0
+  var z = 0
+  if f.long_loca {
+    a = u32(f.b, f.t.loca + 4 * g)
+    z = u32(f.b, f.t.loca + 4 * g + 4)
+  } else {
+    a = u16(f.b, f.t.loca + 2 * g) * 2
+    z = u16(f.b, f.t.loca + 2 * g + 2) * 2
+  }
+  return [f.t.glyf + a, z - a]
+}
+
+/** the glyph's contours: lists of [x, y, on] in font units; a composite's parts moved (and scaled) into place */
+fn contours(f, g, depth) {
+  let sp = glyph_span(f, g)
+  if sp[1] == 0 or depth > 8 { return [] }
+  let b = f.b
+  let o = sp[0]
+  let nc = i16(b, o)
+  if nc >= 0 { return simple(b, o, nc) }
+  var out = []
+  var p = o + 10
+  var more = true
+  while more {
+    let flags = u16(b, p)
+    let gi = u16(b, p + 2)
+    p = p + 4
+    var dx = 0
+    var dy = 0
+    if (flags & 1) == 1 {
+      dx = i16(b, p)
+      dy = i16(b, p + 2)
+      p = p + 4
+    } else {
+      dx = b[p]
+      dy = b[p + 1]
+      if dx >= 128 { dx = dx - 256 }
+      if dy >= 128 { dy = dy - 256 }
+      p = p + 2
+    }
+    var sx = 1
+    var sy = 1
+    if (flags & 8) == 8 {
+      sx = i16(b, p) / 16384
+      sy = sx
+      p = p + 2
+    } else if (flags & 64) == 64 {
+      sx = i16(b, p) / 16384
+      sy = i16(b, p + 2) / 16384
+      p = p + 4
+    } else if (flags & 128) == 128 {
+      sx = i16(b, p) / 16384
+      sy = i16(b, p + 6) / 16384
+      p = p + 8
+    }
+    for c in contours(f, gi, depth + 1) {
+      var moved = []
+      for pt in c { moved = push(moved, [pt[0] * sx + dx, pt[1] * sy + dy, pt[2]]) }
+      out = push(out, moved)
+    }
+    more = (flags & 32) == 32
+  }
+  return out
+}
+
+fn simple(b, o, nc) {
+  var ends = []
+  for i in 0..nc { ends = push(ends, u16(b, o + 10 + 2 * i)) }
+  let npts = ends[nc - 1] + 1
+  var p = o + 10 + 2 * nc
+  let il = u16(b, p)
+  p = p + 2 + il
+  var flags = []
+  while len(flags) < npts {
+    let fl = b[p]
+    p = p + 1
+    flags = push(flags, fl)
+    if (fl & 8) == 8 {
+      let r = b[p]
+      p = p + 1
+      for k in 0..r { flags = push(flags, fl) }
+    }
+  }
+  var xs = []
+  var x = 0
+  for fl in flags {
+    if (fl & 2) == 2 {
+      let d = b[p]
+      p = p + 1
+      if (fl & 16) == 16 { x = x + d } else { x = x - d }
+    } else if (fl & 16) == 0 {
+      x = x + i16(b, p)
+      p = p + 2
+    }
+    xs = push(xs, x)
+  }
+  var ys = []
+  var y = 0
+  for fl in flags {
+    if (fl & 4) == 4 {
+      let d = b[p]
+      p = p + 1
+      if (fl & 32) == 32 { y = y + d } else { y = y - d }
+    } else if (fl & 32) == 0 {
+      y = y + i16(b, p)
+      p = p + 2
+    }
+    ys = push(ys, y)
+  }
+  var out = []
+  var s = 0
+  for e in ends {
+    var c = []
+    for i in s..(e + 1) { c = push(c, [xs[i], ys[i], (flags[i] & 1) == 1]) }
+    out = push(out, c)
+    s = e + 1
+  }
+  return out
+}
+
+fn absf(v) {
+  if v < 0 { return 0 - v }
+  return v
+}
+fn ceilf(v) = 0 - floor(0 - v)
+fn minf(a, b) {
+  if a < b { return a }
+  return b
+}
+fn maxf(a, b) {
+  if a > b { return a }
+  return b
+}
+
+/** a contour as line segments in pixel space (y down), curves flattened */
+fn segments(c, s, ox, oy) {
+  let n = len(c)
+  if n < 2 { return [] }
+  // start on an on-curve point (or the midpoint of the first two off-curve points)
+  var pts = []
+  for p in c { pts = push(pts, [p[0] * s + ox, oy - p[1] * s, p[2]]) }
+  var first = 0
+  while first < n and not pts[first][2] { first = first + 1 }
+  var start = []
+  if first == n { start = [(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2] } else { start = [pts[first][0], pts[first][1]] }
+  var out = []
+  var cur = start
+  var ctrl = null
+  for k in 1..(n + 1) {
+    let p = pts[(first + k) % n]
+    if first == n and k == n { }
+    if p[2] {
+      if ctrl == null { out = push(out, [cur[0], cur[1], p[0], p[1]]) }
+      else { out = curve(out, cur, ctrl, [p[0], p[1]]) }
+      cur = [p[0], p[1]]
+      ctrl = null
+    } else {
+      if ctrl != null {
+        let mid = [(ctrl[0] + p[0]) / 2, (ctrl[1] + p[1]) / 2]
+        out = curve(out, cur, ctrl, mid)
+        cur = mid
+      }
+      ctrl = [p[0], p[1]]
+    }
+  }
+  if ctrl != null { out = curve(out, cur, ctrl, start) }
+  else if cur[0] != start[0] or cur[1] != start[1] { out = push(out, [cur[0], cur[1], start[0], start[1]]) }
+  return out
+}
+
+fn curve(out, a, c, z) {
+  let dd = absf(a[0] - 2 * c[0] + z[0]) + absf(a[1] - 2 * c[1] + z[1])
+  var n = floor(dd / 0.75) + 1
+  if n > 16 { n = 16 }
+  var o = out
+  var px = a[0]
+  var py = a[1]
+  for i in 1..(n + 1) {
+    let t = i / n
+    let u = 1 - t
+    let x = u * u * a[0] + 2 * u * t * c[0] + t * t * z[0]
+    let y = u * u * a[1] + 2 * u * t * c[1] + t * t * z[1]
+    o = push(o, [px, py, x, y])
+    px = x
+    py = y
+  }
+  return o
+}
+
+/** the signed area each line adds to the cells it crosses (font-rs's accumulation) */
+fn line_into(acc, w, h, x0in, y0in, x1in, y1in) {
+  var a = acc
+  if y0in == y1in { return a }
+  var dir = 1
+  var p0x = x0in
+  var p0y = y0in
+  var p1x = x1in
+  var p1y = y1in
+  if y0in > y1in {
+    dir = -1
+    p0x = x1in
+    p0y = y1in
+    p1x = x0in
+    p1y = y0in
+  }
+  let dxdy = (p1x - p0x) / (p1y - p0y)
+  var x = p0x
+  var ystart = floor(p0y)
+  if p0y < 0 {
+    x = x - p0y * dxdy
+    ystart = 0
+  }
+  let yend = minf(h, ceilf(p1y))
+  var y = ystart
+  while y < yend {
+    let ls = y * w
+    let dy = minf(y + 1, p1y) - maxf(y, p0y)
+    let xnext = x + dxdy * dy
+    let d = dy * dir
+    var x0 = x
+    var x1 = xnext
+    if xnext < x {
+      x0 = xnext
+      x1 = x
+    }
+    let x0f = floor(x0)
+    let x0i = x0f
+    let x1i = ceilf(x1)
+    if x1i <= x0i + 1 {
+      let xmf = 0.5 * (x + xnext) - x0f
+      a[ls + x0i] = a[ls + x0i] + d - d * xmf
+      a[ls + x0i + 1] = a[ls + x0i + 1] + d * xmf
+    } else {
+      let s = 1 / (x1 - x0)
+      let fx0 = x0 - x0f
+      let a0 = 0.5 * s * (1 - fx0) * (1 - fx0)
+      let fx1 = x1 - x1i + 1
+      let am = 0.5 * s * fx1 * fx1
+      a[ls + x0i] = a[ls + x0i] + d * a0
+      if x1i == x0i + 2 {
+        a[ls + x0i + 1] = a[ls + x0i + 1] + d * (1 - a0 - am)
+      } else {
+        let a1 = s * (1.5 - fx0)
+        a[ls + x0i + 1] = a[ls + x0i + 1] + d * (a1 - a0)
+        var xi = x0i + 2
+        while xi < x1i - 1 {
+          a[ls + xi] = a[ls + xi] + d * s
+          xi = xi + 1
+        }
+        let a2 = a1 + (x1i - x0i - 3) * s
+        a[ls + x1i - 1] = a[ls + x1i - 1] + d * (1 - a2 - am)
+      }
+      a[ls + x1i] = a[ls + x1i] + d * am
+    }
+    x = xnext
+    y = y + 1
+  }
+  return a
+}
+
+fn mask(f, g, px) {
+  let cs = contours(f, g, 0)
+  let s = px / f.upem
+  if len(cs) == 0 { return { w: 0, h: 0, left: 0, top: 0, a: [] } }
+  var xmin = 1000000
+  var xmax = -1000000
+  var ymin = 1000000
+  var ymax = -1000000
+  for c in cs {
+    for p in c {
+      xmin = minf(xmin, p[0])
+      xmax = maxf(xmax, p[0])
+      ymin = minf(ymin, p[1])
+      ymax = maxf(ymax, p[1])
+    }
+  }
+  let left = floor(xmin * s) - 1
+  let top = floor(0 - ymax * s) - 1
+  let w = ceilf(xmax * s) - left + 2
+  let h = ceilf(0 - ymin * s) - top + 2
+  var acc = []
+  for i in 0..(w * h + 2) { acc = push(acc, 0) }
+  for c in cs {
+    for sg in segments(c, s, 0 - left, 0 - top) { acc = line_into(acc, w, h, sg[0], sg[1], sg[2], sg[3]) }
+  }
+  var out = []
+  var run = 0
+  for i in 0..(w * h) {
+    run = run + acc[i]
+    var v = absf(run)
+    if v > 1 { v = 1 }
+    out = push(out, floor(v * 255 + 0.5))
+  }
+  return { w: w, h: h, left: left, top: top, a: out }
+}

@@ -24,6 +24,7 @@ use "../egx/host/scenefile.eg" as sf
 use "../egx/host/http.eg" as http
 use "../egx/host/builder.eg" as bd
 use "../egx/core/fb.eg" as fb
+use "../egx/core/text.eg" as tx
 
 fn sized(scene, w, h) {
   var s = clone(scene)
@@ -244,6 +245,7 @@ let a = args()
 var shot = ""
 var path = ""
 var building = false
+var pixel_font = false
 var sel0 = ""
 var ops = []
 var i = 0
@@ -251,6 +253,9 @@ while i < len(a) {
   if a[i] == "--shot" and i + 1 < len(a) {
     shot = a[i + 1]
     i = i + 2
+  } else if a[i] == "--pixel" {
+    pixel_font = true
+    i = i + 1
   } else if a[i] == "--build" {
     building = true
     i = i + 1
@@ -274,6 +279,13 @@ let first = sf.load(path)
 if not first.ok {
   eprint("egx-play: " + first.why)
   exit(1)
+}
+// the typeface (2026-12-02, his "It needs to look at good as it was" · "Use the same as the other?"): Space Grotesk, as COS's Electron screens;
+// loaded and its glyphs drawn before the gate, so they outlive every pass. --pixel keeps the 5 x 8 bitmap font.
+if not pixel_font {
+  var fp = "fonts/SpaceGrotesk-Regular.ttf"
+  if not path_exists(fp) { fp = "../fonts/SpaceGrotesk-Regular.ttf" }
+  if path_exists(fp) { tx.use_font(fp) }
 }
 // the gate's mark is taken before the state it hands on is made: state made before the mark and changed in a pass would keep
 // pointing at what the pass made after region_end freed it (2026-12-02: the chat window died on a typed key, "a map key must be a string")
