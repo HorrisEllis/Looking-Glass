@@ -239,6 +239,21 @@ layer inspector; drag to re-parent between layers; motion curve editor.
 **Exit test:** use the editor to change an element of the editor itself and see it update
 live, then undo it.
 
+**Expanded 2026-12-03** (his, after using the builder: "it has a super long way to go. like the elements should be draggable and the entire
+builder should be user friendly, adding buttons, navigation buttons, so much is stil needed but its getting there"). Built in Emerge, not the
+crates named above: , . Each slice ends with something he can do by hand in the window.
+- **11a, done:** builder v0 (L-053): select, set a field, add, delete, parent; capitals (L-055).
+- **11b, drag:** an element dragged with the mouse; in a row or column, dragging reorders it among its siblings; free elements take x and y;
+  a corner handle resizes w and h. Every drop is checked by the scene's rules before it is saved, like a typed change.
+- **11c, a palette:** elements added by clicking or dragging from a palette instead of +text/+rect; presets made of elements: a button, a
+  navigation button, a navigation bar, a list.
+- **11d, navigation between scenes:** a button whose action opens another scene file (each scene its own file, no monolith); the builder
+  shows which scenes link where and opens a linked scene by clicking through.
+- **11e, friendly fields:** each field edited by its kind: a colour picker, number steppers, a choice for layout direction and alignment,
+  on/off switches;  stays for anything without an editor.
+- **11f, the tree and undo:** the scene's boxes as a tree to select and reorder; undo and redo of every change.
+Order, the coder's (his to change): 11b, 11e, 11c, 11d, 11f: dragging and friendly fields remove the most typing.
+
 ### Phase 12 — Packaging and distribution (M)
 **Depends on:** 8.
 **Do:** single-file release exe, installer, code signing, auto-update; Linux and macOS
