@@ -120,6 +120,7 @@ fn draw(st) {
   sc.set_ctx(ctx_of(st))
   let items = rn.render(shown(st, surface.width(), surface.height()), {})
   if st.build and st.sel != "" { outline(items, st.sel) }
+  if st.build and st.drag != null { ghost(st.drag) }
   surface.show()
 }
 
@@ -134,6 +135,69 @@ fn outline(items, sel) {
       fb.fill(it.x + it.w - 2, it.y, 2, it.h, c)
     }
   }
+}
+
+/** 11b (2026-12-03, his: "the elements should be draggable"): where a drag would put the element, drawn as it moves */
+fn ghost(d) {
+  if abs(d.dx) + abs(d.dy) < 4 { return null }
+  let c = 0x7FD4FF
+  var x = d.rect.x + d.dx
+  var y = d.rect.y + d.dy
+  var w = d.rect.w
+  var h = d.rect.h
+  if d.mode == "size" {
+    x = d.rect.x
+    y = d.rect.y
+    w = max(8, d.rect.w + d.dx)
+    h = max(8, d.rect.h + d.dy)
+  }
+  fb.fill(x, y, w, 1, c)
+  fb.fill(x, y + h - 1, w, 1, c)
+  fb.fill(x, y, 1, h, c)
+  fb.fill(x + w - 1, y, 1, h, c)
+  return null
+}
+
+/** the first item drawn for an element (its own box, not a label or a row inside it) */
+fn rect_of(items, id) {
+  for it in items { if bd.base_id(it.id) == id { return { x: it.x, y: it.y, w: it.w, h: it.h } } }
+  return null
+}
+
+/** the drop: resized from its corner, else moved into the container under the pointer (its own parent when none), before the child the
+ *  pointer is ahead of along that container's direction */
+fn drop_of(s) {
+  let d = s.drag
+  if d.mode == "size" { return bd.resize(s.boxes, d.id, d.rect.w + d.dx, d.rect.h + d.dy) }
+  let items = items_now(s, surface.width(), surface.height())
+  let px = d.x0 + d.dx
+  let py = d.y0 + d.dy
+  var target = ""
+  for it in items {
+    if px >= it.x and px < it.x + it.w and py >= it.y and py < it.y + it.h and not bd.starts(it.id, bd.P) {
+      let o = bd.owner(s.boxes, it.id)
+      let b = bd.box_of(s.boxes, o)
+      if o != "" and b != null and bd.is_container(b.kind) and not bd.within(s.boxes, d.id, o) { target = o }
+    }
+  }
+  if target == "" {
+    let p = bd.parent_of(s.boxes, d.id)
+    if p == null or p.kind == "scene" { return { ok: false, boxes: s.boxes, why: "the root stays where it is", said: "" } }
+    target = p.id
+  }
+  let row = bd.dir_of(bd.box_of(s.boxes, target)) == "row"
+  var before = ""
+  for c in bd.children_of(bd.box_of(s.boxes, target)) {
+    if before == "" and c.id != d.id {
+      let rc = rect_of(items, c.id)
+      if rc != null {
+        var ahead = py < rc.y + rc.h / 2
+        if row { ahead = px < rc.x + rc.w / 2 }
+        if ahead { before = c.id }
+      }
+    }
+  }
+  return bd.move_to(s.boxes, d.id, target, before)
 }
 
 /** a builder action: the boxes changed, checked by the scene's rules, written to the file; a change the scene refuses is not saved */
@@ -164,6 +228,10 @@ fn build_act(st, w) {
       said = w[1] + " added: " + r.id
       next_sel = r.id
     }
+  } else if w[0] == "build-drop" {
+    r = drop_of(s)
+    if r.ok { said = r.said }
+    next_sel = s.drag.id
   } else if w[0] == "build-delete" {
     r = bd.delete(s.boxes, s.sel)
     if r.ok {
@@ -291,7 +359,7 @@ if not pixel_font {
 // pointing at what the pass made after region_end freed it (2026-12-02: the chat window died on a typed key, "a map key must be a string")
 let gate = region_begin()
 var st = { scene: first.scene, text: first.text, data: {}, vals: { status: "" }, hover: "", confirm: "", scroll: {}, ticks: 0, pending: [],
-  build: building, boxes: first.boxes, sel: sel0, path: path }
+  build: building, boxes: first.boxes, sel: sel0, path: path, drag: null }
 st.vals[bd.INPUT] = ""
 st = read_all(st)
 if st.vals.status == "" { st.vals.status = "playing " + path }
@@ -384,6 +452,14 @@ while open {
         }
       }
     }
+  } else if what == "move" and st.build and st.drag != null {
+    st.drag.dx = surface_x() - st.drag.x0
+    st.drag.dy = surface_y() - st.drag.y0
+    redraw = true
+  } else if what == "up" and st.build and st.drag != null {
+    if abs(st.drag.dx) + abs(st.drag.dy) >= 4 { st = build_act(st, ["build-drop"]) }
+    st.drag = null
+    redraw = true
   } else if what == "move" {
     let it = hit(items_now(st, surface.width(), surface.height()), surface_x(), surface_y(), fn(x) = has(x, "on"))
     var id = ""
@@ -405,6 +481,12 @@ while open {
         st.sel = o
         st.vals[bd.INPUT] = ""
         st.vals.status = "selected " + o
+      }
+      let rc = rect_of(items, o)
+      if o != "" and rc != null {
+        var mode = "move"
+        if surface_x() >= rc.x + rc.w - 12 and surface_y() >= rc.y + rc.h - 12 { mode = "size" }   // the bottom-right corner resizes
+        st.drag = { id: o, x0: surface_x(), y0: surface_y(), dx: 0, dy: 0, mode: mode, rect: rc }
       }
     }
     redraw = true

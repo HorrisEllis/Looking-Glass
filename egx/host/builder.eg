@@ -364,3 +364,73 @@ fn line_at(boxes, sel, i) {
   if i < 0 or i >= len(ls) { return "" }
   return ls[i]
 }
+
+// ── 11b, drag (2026-12-03, his: "the elements should be draggable and the entire builder should be user friendly") ──
+
+/** the parent's layout direction: "row" or "col" (a container lays its children out in a column unless it says row) */
+fn dir_of(parent) {
+  var dir = "col"
+  for c in parent.boxes { if c.kind == "map" and c.name == "layout" { dir = str(get(c.fields, "dir", "col")) } }
+  return dir
+}
+
+/** the element boxes inside a box (its map boxes are fields, not children) */
+fn children_of(b) {
+  var out = []
+  for c in b.boxes { if c.kind != "map" { out = push(out, c) } }
+  return out
+}
+
+/** true when the box with id `inner` is the box `outer` or inside it */
+fn within(boxes, outer, inner) {
+  if outer == inner { return true }
+  let o = box.find(boxes, outer)
+  return o != null and box.find(o.boxes, inner) != null
+}
+
+/** the box with this id moved into the container parent_id, before the child before_id ("" = last): { ok, boxes, why, said } */
+fn move_to(boxes, id, parent_id, before_id) {
+  if id == root_id(boxes) { return { ok: false, boxes: boxes, why: "the root stays where it is", said: "" } }
+  if within(boxes, id, parent_id) { return { ok: false, boxes: boxes, why: "an element cannot go inside itself", said: "" } }
+  let p = box.find(boxes, parent_id)
+  if p == null or not is_container(p.kind) { return { ok: false, boxes: boxes, why: parent_id + " holds no elements", said: "" } }
+  let nb = fit_to(box.find(boxes, id), p)
+  let rest = remove_box(boxes, id)
+  let np0 = box.find(rest, parent_id)
+  var kids = []
+  var placed = false
+  for c in np0.boxes {
+    if c.id == before_id and not placed {
+      kids = push(kids, nb)
+      placed = true
+    }
+    kids = push(kids, c)
+  }
+  if not placed { kids = push(kids, nb) }
+  var np = np0
+  np.boxes = kids
+  return { ok: true, boxes: replace_box(rest, parent_id, np), why: "", said: id + " moved into " + parent_id }
+}
+
+/** the box resized to w x h pixels; across a stretched layout the parent sets that side, so it is left to it */
+fn resize(boxes, id, w, h) {
+  let b = box.find(boxes, id)
+  if b == null { return { ok: false, boxes: boxes, why: "no element " + id, said: "" } }
+  var nb = b
+  nb = put_field(nb, "w", num(max(8, floor(w))))
+  nb = put_field(nb, "h", num(max(8, floor(h))))
+  let p = parent_of(boxes, id)
+  if p != null and p.kind != "scene" {
+    var align = ""
+    for c in p.boxes { if c.kind == "map" and c.name == "layout" { align = str(get(c.fields, "align", "")) } }
+    if align == "stretch" {
+      if dir_of(p) == "row" { nb = drop_field(nb, "h") } else { nb = drop_field(nb, "w") }
+    }
+  }
+  return { ok: true, boxes: replace_box(boxes, id, nb), why: "", said: id + " resized to " + str(floor(w)) + " x " + str(floor(h)) }
+}
+
+fn is_container(kind) {
+  for k in CONTAINERS { if k == kind { return true } }
+  return false
+}
