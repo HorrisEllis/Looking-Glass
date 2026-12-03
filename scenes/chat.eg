@@ -202,6 +202,10 @@ box chat : scene id "chat" uuid "4989b604-7993-498b-adfa-81f84b4f71cd" {
         end = true
         text = "{agents.current} . {agents.model}"
         color = [255, 255, 255]
+        box when : map id "who.when" uuid "eba2e97a-ee91-4a28-bf26-5b61f0c1edb3" {
+          field = "agents.current"
+          not_in = [null]
+        }
       }
       box who-right : group id "who-right" uuid "14eb8ceb-cfcf-4644-a7fd-b293aba0757b" {
         w = 38
