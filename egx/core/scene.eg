@@ -27,7 +27,7 @@ use "./text.eg" as tx
 let TYPES = ["rect", "group", "text", "button", "list", "input"]
 let ELEMENT_KEYS = ["id", "type", "x", "y", "w", "h", "grow", "opacity", "layout", "children", "maps", "radius", "fill", "border", "shadow",
   "text", "color", "size", "center", "label", "on", "confirm", "hover_fill", "each", "row", "when", "wrap", "line", "end", "name",
-  "placeholder", "from"]
+  "placeholder", "from", "upper"]
 let GROUP_REFUSED = ["radius", "fill", "border", "shadow", "opacity"]
 let SCENE_KEYS = ["egx", "size", "background", "vars", "root", "sources"]
 let TEXT_ONLY = ["text", "center", "wrap", "line", "end"]
@@ -202,6 +202,8 @@ fn lg2_errors(el, path) {
     if not has(el, "on") or type_of(el.on) != "string" { errs = errs + ["{path}: an input needs \"on\", the action Enter asks for"] }
     if has(el, "placeholder") and type_of(el.placeholder) != "string" { errs = errs + ["{path}.placeholder: a string"] }
   }
+  if has(el, "upper") and not (t == "text" or t == "button" or t == "input") { errs = errs + ["{path}.upper: only a text, button or input has upper"] }
+  if has(el, "upper") and type_of(el.upper) != "bool" { errs = errs + ["{path}.upper: true or false"] }
   for k in LIST_ONLY { if has(el, k) and t != "list" { errs = errs + ["{path}.{k}: only a list has {k}"] } }
   if (has(el, "color") or has(el, "size")) and not (t == "text" or t == "button" or t == "input") { errs = errs + ["{path}: only a text, button or input has color and size"] }
   if t == "text" {
@@ -337,6 +339,13 @@ fn exists(el) {
 }
 
 // ── LG2b sizes: "auto" is what the content needs (2026-12-02, the chat: a bubble as wide as its words, a turn as tall as its answer) ──
+/** s in capitals when the element says upper: true (2026-12-02, his "okay and no lowercase. not a child"; COS's Electron screens set
+ *  labels, headings, buttons and states in capitals: text-transform: uppercase, 55 rules) */
+fn cased(el, s) {
+  if has(el, "upper") and el.upper { return upper(s) }
+  return s
+}
+
 fn line_of(el, sz, vars, path) {
   if has(el, "line") { return vr.num_of(el.line, vars, "{path}.line") }
   return 11 * sz
@@ -344,7 +353,7 @@ fn line_of(el, sz, vars, path) {
 
 fn text_lines(el, w, vars, path) {
   let sz = text_size(el, vars, path)
-  let s = tx.plain(bind(el.text))
+  let s = cased(el, tx.plain(bind(el.text)))
   if has(el, "wrap") and el.wrap { return tx.wrap_px(s, w, sz) }
   return [s]
 }
@@ -461,7 +470,7 @@ fn natural_w(el, maxw, vars, path) {
     for ln in text_lines(el, maxw, vars, path) { most = max(most, tx.width(ln, sz)) }
     return min(most, maxw)
   }
-  if t == "button" { return min(maxw, tx.width(bind(el.label), text_size(el, vars, path)) + 24) }
+  if t == "button" { return min(maxw, tx.width(cased(el, bind(el.label)), text_size(el, vars, path)) + 24) }
   if not has(el, "children") { return 0 }
   let lay = lay_of(el)
   if lay == null { return 0 }
@@ -600,7 +609,7 @@ fn place(el, x, y, w, h, vars, path) {
     let sz = text_size(el, vars, path)
     var lines = null
     if has(el, "wrap") and el.wrap { lines = text_lines(el, w, vars, path) }
-    put_item({ type: "text", id: el.id + row_suffix(), x: x, y: y, w: w, h: h, text: tx.plain(bind(el.text)), c: text_color(el, vars, path),
+    put_item({ type: "text", id: el.id + row_suffix(), x: x, y: y, w: w, h: h, text: cased(el, tx.plain(bind(el.text))), c: text_color(el, vars, path),
                scale: sz, center: has(el, "center") and el.center, end: has(el, "end") and el.end, lines: lines,
                line: line_of(el, sz, vars, path), maps: null })
     return null
@@ -645,7 +654,7 @@ fn place_button(el, x, y, w, h, vars, path) {
     if ctx.confirm == id { label = it.confirm }
   }
   put_item(it)
-  put_item({ type: "text", id: id + ".label", x: x, y: y, w: w, h: h, text: label, c: text_color(el, vars, path), scale: text_size(el, vars, path),
+  put_item({ type: "text", id: id + ".label", x: x, y: y, w: w, h: h, text: cased(el, label), c: text_color(el, vars, path), scale: text_size(el, vars, path),
              center: true, maps: null })
   return null
 }
@@ -666,7 +675,7 @@ fn place_input(el, x, y, w, h, vars, path) {
   var shown = v
   var c = text_color(el, vars, path)
   if v == "" and has(el, "placeholder") {
-    shown = tx.plain(el.placeholder)
+    shown = cased(el, tx.plain(el.placeholder))
     c = 0x6e7290
   }
   put_item({ type: "text", id: id + ".text", x: x + 14, y: y, w: max(w - 28, 0), h: h, text: shown, c: c, scale: sz, center: false, end: false,

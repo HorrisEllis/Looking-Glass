@@ -25,7 +25,7 @@ fn use_font(path) {
 
 fn glyph_now(code, scale) {
   let g = T.glyph_of(face, code)
-  let m = T.mask(face, g, em_px(scale))
+  var m = T.mask(face, g, em_px(scale))
   m.adv = T.advance(face, g) * em_px(scale) / face.upem
   return m
 }

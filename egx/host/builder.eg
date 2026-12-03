@@ -274,7 +274,7 @@ fn txt(id, s, c, size) = { id: P + "-" + id, type: "text", h: 8 * size + 8, text
 
 /** a button: in a column its height (w 0), in a stretched row its width (the row gives the height) */
 fn btn(id, label, does, w) {
-  var b = { id: P + "-" + id, type: "button", label: label, on: does, size: 1, radius: 4, fill: [24, 24, 48], hover_fill: [36, 52, 84],
+  var b = { id: P + "-" + id, type: "button", label: label, upper: true, on: does, size: 1, radius: 4, fill: [24, 24, 48], hover_fill: [36, 52, 84],
     color: [208, 212, 240] }
   if w > 0 { b.w = w } else { b.h = 22 }
   return b

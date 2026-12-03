@@ -114,6 +114,7 @@ box chat : scene id "chat" uuid "4989b604-7993-498b-adfa-81f84b4f71cd" {
           color = [138, 140, 170]
         }
         box did : text id "did" uuid "eb32299b-384e-41f0-a6e8-3e0772fb8427" {
+          upper = true
           h = 24
           text = "> answered by {replyBy}"
           color = [74, 74, 122]
@@ -169,6 +170,7 @@ box chat : scene id "chat" uuid "4989b604-7993-498b-adfa-81f84b4f71cd" {
         w = 8
       }
       box send : button id "send" uuid "abca9050-2d14-4d31-ac31-f9fff9087237" {
+        upper = true
         w = 69
         label = "Send"
         on = "send turns /say text draft"
@@ -195,6 +197,7 @@ box chat : scene id "chat" uuid "4989b604-7993-498b-adfa-81f84b4f71cd" {
         grow = 1
       }
       box who : text id "who" uuid "abaf56b9-c295-4b4c-aa70-7ed13fd0eb53" {
+        upper = true
         w = 520
         end = true
         text = "{agents.current} . {agents.model}"

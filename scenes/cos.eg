@@ -36,10 +36,12 @@ box cos : scene id "cos" uuid "65d96189-5a3e-4c91-adb9-4c2418aaef2c" {
         w = 12
       }
       box title-text : text id "title-text" uuid "817abbf2-10c3-4a3e-a2ec-14575aa980f0" {
+        upper = true
         grow = 1
         text = "COS  from a scene file, no Electron"
       }
       box close : button id "close" uuid "68b1a67f-d5a2-4372-ae7e-e43797e61436" {
+        upper = true
         w = 44
         label = "x"
         on = "close"
@@ -58,12 +60,14 @@ box cos : scene id "cos" uuid "65d96189-5a3e-4c91-adb9-4c2418aaef2c" {
         h = 1
       }
       box summary : text id "summary" uuid "90752093-3452-406e-a331-519d587d90eb" {
+        upper = true
         grow = 1
         h = 36
         text = "{systems.count} systems   {systems.up} up"
         color = [138, 147, 163]
       }
       box refresh : button id "refresh" uuid "885d7d96-fc85-47ad-a6e7-03de19658203" {
+        upper = true
         w = 96
         h = 24
         label = "Refresh"
@@ -125,6 +129,7 @@ box cos : scene id "cos" uuid "65d96189-5a3e-4c91-adb9-4c2418aaef2c" {
         text = "{name}"
       }
       box state : text id "state" uuid "e0b08db3-5ffa-454b-a02e-936f0fe4bd84" {
+        upper = true
         w = 130
         h = 30
         text = "{state}"
@@ -140,6 +145,7 @@ box cos : scene id "cos" uuid "65d96189-5a3e-4c91-adb9-4c2418aaef2c" {
         w = 96
         h = 22
         box start : button id "start" uuid "02e0f84d-8261-43a4-a21a-2c19c80f689c" {
+          upper = true
           x = 0
           y = 0
           w = 96
@@ -154,6 +160,7 @@ box cos : scene id "cos" uuid "65d96189-5a3e-4c91-adb9-4c2418aaef2c" {
           }
         }
         box stop : button id "stop" uuid "715f8761-7b23-4875-ac5b-3c7e5896d013" {
+          upper = true
           x = 0
           y = 0
           w = 96
@@ -185,6 +192,7 @@ box cos : scene id "cos" uuid "65d96189-5a3e-4c91-adb9-4c2418aaef2c" {
         w = 12
       }
       box status : text id "status" uuid "fd1d2daa-fb18-43d8-ae2f-39417e83e347" {
+        upper = true
         grow = 1
         text = "{status}"
         color = [138, 147, 163]
