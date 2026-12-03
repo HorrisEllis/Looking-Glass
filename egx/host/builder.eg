@@ -282,6 +282,13 @@ fn btn(id, label, does, w) {
 
 fn row_of(id, kids) = { id: P + "-" + id, type: "group", h: 22, layout: { dir: "row", align: "stretch", gap: 4 }, children: kids }
 
+/** a field line: its name and value as written, never in capitals (2026-12-02, his screenshot: "UPPER = TRUE" is a value to edit, not a label) */
+fn field_btn(id, label, does) {
+  var b = btn(id, label, does, 0)
+  b.upper = false
+  return b
+}
+
 fn space(id, h) = { id: P + "-" + id, type: "group", h: h }
 
 /** "name = value" for each field of the box, and each field of its map boxes as "map.name" */
@@ -306,7 +313,7 @@ fn panel(boxes, sel, status) {
       kids = push(kids, space("g1", 4))
       var i = 0
       for l in field_lines(b) {
-        if i < 16 { kids = push(kids, btn("f" + str(i), fit(l, 58), "build-edit " + str(i), 0)) }
+        if i < 16 { kids = push(kids, field_btn("f" + str(i), fit(l, 58), "build-edit " + str(i))) }
         if i < 16 { kids = push(kids, space("fg" + str(i), 2)) }
         i = i + 1
       }
