@@ -254,6 +254,19 @@ crates named above: `egx/host/builder.eg`, `apps/play.eg`. Each slice ends with 
 - **11f, the tree and undo:** the scene's boxes as a tree to select and reorder; undo and redo of every change.
 Order, the coder's (his to change): 11b, 11e, 11c, 11d, 11f: dragging and friendly fields remove the most typing.
 
+**Expanded again 2026-12-03, the end state** (his: "okay the ui builder needs to be a program for designing and building applications and
+uis in emerge"). The builder is not a mode of the player; it is a program of its own for making applications in Emerge, from design to a
+running .exe, with no other language and no .cmd (his "no cmd. all emerge.exe."). Working backward from that end state, the slices after 11f:
+- **11g, its own program:** `builder.exe`, built by emerge.exe from `apps/builder.eg`, opened by its own shortcut. Three panes: the app's
+  scenes, the canvas (the scene being designed, drag and select as 11b), the fields (11e). The player's `--build` stays for a quick edit.
+- **11h, an application is a project:** a folder with its scenes (each its own file), its sources (where data comes from) and its actions.
+  A button's action is wired to an Emerge function in the app's own .eg file, written or opened from the builder; navigation is 11d.
+- **11i, build and run from the builder:** one button builds the app with emerge.exe into the app's own .exe and its shortcut; another runs
+  it. A build that fails says where, in the builder.
+- **11j, start from a template:** a new application from a template (a chat, a dashboard, a list and detail), every part of it editable.
+Proof of the end state: an application designed, wired and built entirely inside builder.exe, opened by double-click, with no file edited
+by hand.
+
 ### Phase 12 — Packaging and distribution (M)
 **Depends on:** 8.
 **Do:** single-file release exe, installer, code signing, auto-update; Linux and macOS
