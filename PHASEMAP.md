@@ -267,6 +267,13 @@ running .exe, with no other language and no .cmd (his "no cmd. all emerge.exe.")
 Proof of the end state: an application designed, wired and built entirely inside builder.exe, opened by double-click, with no file edited
 by hand.
 
+**Phase 11 / LG-chat, written 2026-12-03** (his, with a screenshot of the Claude sidebar, sessions nested under their parent: "it needs to save it as a node into a chat compartment. then we can use those to have a ledger of each converation. like you do with the sidepanel").
+- **Each conversation is a node** in a chat compartment (COS compartment, owned by Co-pilot's chat, reached by its route; the scene never writes files of another system): its turns, who answered, RAID's input ids, its title, its parent conversation.
+- **The ledger of conversations:** a side panel in scenes/chat.eg (its own scene file or a list element) lists them newest first, nested under the conversation they came from, as the Claude sidebar does; clicking one opens it; a new one starts with New.
+- **Reuse:** copilot/chat/server.js already keeps turns (keep(), /history from RAID's inputs from chat) and a compartment state (STATE.compartment); the node files follow lib/node-export.js's envelope.
+- **Open:** where the chat compartment lives (Co-pilot now, inference after PC25) is to read in the COS compartment map before building.
+- **Proof:** two conversations, one started from the other, both listed and nested; closing and reopening the chat shows both with their turns.
+
 ### Phase 12 — Packaging and distribution (M)
 **Depends on:** 8.
 **Do:** single-file release exe, installer, code signing, auto-update; Linux and macOS
