@@ -260,3 +260,22 @@ the rest is marked.
 - Not yet: the Nerve meeting Nexus's own Nerve (`lib/nerve`, FN2) through Nexus's route; the editor's outline and drag ghost as a
   component; the builder's panel as a scene file (phase 11k), and editors on the canvas (11l).
 
+### Later the same day: any file an element; layers agents connect to; 3D (his; mapped, not built)
+His words, verbatim: "is it fluid? like ui elements can also be .eg. any file. like image. video. graphic. those layers are also for agents
+to connect with. like virtual inputs. eventually well do 3d objects. like this has enourmous scope."
+
+- **Is it fluid (the answer given, from LEDGER):** in part. Sizes adapt to the page (shrink to the smallest usable, then fold, named), and a
+  drag reflows the page live. Not yet: changing shape (F2b), the soft constraints between groups, motion between one layout and the next
+  (§2.6), each layer its own surface (§2.4), and the builder's own panel (still code, 11k).
+- **Any file an element** → Emerge's AD8 ("a node file whose box holds media: an image, an animated image, a video … opened as its media
+  kind, it is shown (EmergentGraphics)"), which waits on A_D8 (his, open: ".eg for everything, the kind inside says what it is, or a new
+  extension of his"). The coder's reading of "ui elements can also be .eg. any file", his to confirm: A_D8 is answered .eg. An element of a
+  scene may be any .eg file, drawn by its kind. The image, video and graphic formats themselves stay his pinned work (ADDENDUM-2026-12-02,
+  pin 1). Until then the OS's decoders are the minimal route, as noted there.
+- **Layers agents connect to; virtual inputs** → Clear Glass's interaction field and its `pointer` (click, move, scroll, type by number or
+  x, y; `via native` or `via eros`, ErosmancerOS's `/api/input`). EGX has the field and press-by-number for one process at a time
+  (`--field`, `--press`). What is missing is a running window's own door: a route on this machine where an agent reads the live field and
+  sends virtual input (pointer and keys) into the same event loop a person uses (§2.3, the interaction contract; AXIOMS §5.10).
+  Proposed as IF2, a component like the others, so it too can be removed.
+- **3D objects** → recorded as direction. No map yet: it needs the layer surfaces (§2.4) first.
+
