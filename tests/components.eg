@@ -1,0 +1,101 @@
+// tests/components.eg — C1..C4: the shell and its disposable components, checked natively. Run from the repository's root, after
+// build/compose exists (emerge egx/shell/compose.eg -o build/compose) and has written build/ once.
+// James Brooks, 2026-12-05: "these are disposable components for emerge. like i dont want any of these hard coded. like emergentgraphics is a
+// shell and the rest are drag and drop, can be removed or added." · "like layers are completely disposable."
+// It writes build/components-chat.bmp: the chat with the pointer on Send, the nerve's ring and shadow space, and the interaction field's
+// numbers over it, to be looked at.
+use "../build/components.eg" as parts
+use "../egx/host/scenefile.eg" as sf
+use "../egx/core/scene.eg" as sc
+use "../egx/core/render.eg" as rn
+use "../egx/core/raster.eg" as rs
+use "../egx/core/bmp.eg" as bmp
+use "../egx/core/text.eg" as tx
+
+var passed = 0
+
+fn check_eq(name, got, want) {
+  if got != want { raise("FAILED {name}: got {repr(got)}, wanted {repr(want)}") }
+  passed += 1
+}
+
+fn check(name, ok) { check_eq(name, ok, true) }
+
+let SRC = "egx/components"
+let T = "build/t-components"
+
+fn copy(names, dir) {
+  if not path_exists(T) { make_dir(T) }
+  if not path_exists(dir) { make_dir(dir) }
+  for n in names { write_file(dir + "/" + n, read_file(SRC + "/" + n)) }
+}
+
+/** compose dir into out: { code, text } (text: out/components.eg, or "" when none was written) */
+fn compose(dir, out) {
+  let code = proc_wait(proc_start("build/compose", [dir, out]))
+  var text = ""
+  if path_exists(out + "/components.eg") { text = read_file(out + "/components.eg") }
+  return { code: code, text: text }
+}
+
+fn has_text(s, p) = find_text(s, p) >= 0
+
+// C-01: all of them, in layer order
+copy(["schema.eg", "nerve.eg", "interaction.eg"], T + "/all")
+let all = compose(T + "/all", T + "/all-out")
+check_eq("C-01 compose runs", all.code, 0)
+check("C-01 both composed, the lower layer first", has_text(all.text, "fn names() = [\"nerve\", \"interaction\"]"))
+check("C-01 a component's settings handed to its hooks", has_text(all.text, "c[\"radius\"] = 120"))
+
+// C-02: one deleted (the nerve): the other still composed, nothing names the nerve
+copy(["schema.eg", "interaction.eg"], T + "/one")
+let one = compose(T + "/one", T + "/one-out")
+check_eq("C-02 compose runs", one.code, 0)
+check("C-02 only the interaction field", has_text(one.text, "fn names() = [\"interaction\"]"))
+check("C-02 the deleted one is named nowhere", not has_text(one.text, "nerve"))
+
+// C-03: a file that breaks the schema is skipped (said on stderr); the others still composed
+copy(["schema.eg", "nerve.eg"], T + "/broken")
+write_file(T + "/broken/bad.eg", "box bad : component id \"t.bad\" uuid \"00000000-0000-4000-8000-0000000000e1\" \{\n  layer = 5\n  hooks = [\"over\"]\n\}\n")
+write_file(T + "/broken/other.eg", read_file(SRC + "/interaction.eg"))
+let br = compose(T + "/broken", T + "/broken-out")
+check_eq("C-03 compose runs", br.code, 0)
+check("C-03 a component with no does is skipped", not has_text(br.text, "bad"))
+check("C-03 a file whose box names another component is skipped (a name is its file's name)", not has_text(br.text, "interaction"))
+check("C-03 the good one still composed", has_text(br.text, "fn names() = [\"nerve\"]"))
+
+// C-04: none at all: the hooks answer nothing, and the shell still has them
+copy(["schema.eg"], T + "/none")
+let none = compose(T + "/none", T + "/none-out")
+check_eq("C-04 compose runs", none.code, 0)
+check("C-04 no names", has_text(none.text, "fn names() = []"))
+check("C-04 nothing draws", has_text(none.text, "fn draws() = false"))
+check("C-04 every hook is still there", has_text(none.text, "fn over(items, view)") and has_text(none.text, "fn text(items, view)") and has_text(none.text, "fn target(items, view, n)"))
+
+// C-05: without the schema nothing is guessed
+if not path_exists(T + "/noschema") { make_dir(T + "/noschema") }
+write_file(T + "/noschema/nerve.eg", read_file(SRC + "/nerve.eg"))
+check_eq("C-05 no schema: refused", compose(T + "/noschema", T + "/noschema-out").code, 2)
+
+// C-06: the nerve, attention at the pointer (the real components, as composed into build/)
+let chat = sf.load("scenes/chat.eg")
+if path_exists("fonts/SpaceGrotesk-Regular.ttf") { tx.use_font("fonts/SpaceGrotesk-Regular.ttf") }
+sc.set_ctx({ data: {}, vals: { status: "" }, hover: "", confirm: "", scroll: {} })
+let items = rn.render(chat.scene, {})
+let view = { w: 800, h: 600, px: 727, py: 536, sel: "", build: false, overlay: true }
+let said = parts.text(items, view)
+check("C-06 the nerve says where attention is", has_text(said, "attention (727,536) radius 120"))
+check("C-06 Send is awake at 0px", has_text(said, "  awake send 0px"))
+check("C-06 the draft, its edge 42px away, is awake after Send (nearest first)", has_text(said, "  awake send 0px\n  awake draft 42px"))
+check("C-06 the interaction field still numbers every target", has_text(said, "#2 button \"SEND\""))
+let over = parts.over(items, view)
+var ids = []
+for it in over { ids = push(ids, it.id) }
+check("C-06 the nerve rings Send", ids contains "egx-nerve-send")
+check("C-06 the interaction field's tags are drawn with the overlay on", ids contains "egx-if-2-tag")
+let quiet = parts.over(items, { w: 800, h: 600, px: -1, py: -1, sel: "", build: false, overlay: false })
+check_eq("C-06 no pointer and no overlay: no layer draws anything", len(quiet), 0)
+rs.draw_all(over)
+write_bytes("build/components-chat.bmp", bmp.encode())
+
+print("checks passed: " + str(passed))

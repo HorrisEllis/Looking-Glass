@@ -205,3 +205,58 @@ runtime to install.
 ## 7. Bundle contents
 
 `SPEC.md` (this file), `PHASEMAP.md` (phased build plan), and `README.md`.
+
+---
+
+## ADDENDUM 2026-12-05 — layers as disposable components; each element a field; the interaction field and the Nerve as layers
+
+James Brooks, 2026-12-05, verbatim: "eg files are adaptive so we can use scene as a kind right? eg files are fields." · "this is making emerge
+applications and the ui layer of emerge applications. like i want cos i want the ui to be completely fluid. like each layer is a rendered." ·
+"holy shit that looks bad and its supposed to be in real time. drag and drop. each element is a field. it can adapt to the page." · "yes make it
+fluid. like i want canvas to be an editing surface. like i want the editor dynamic also. this will be agnostic." · "like i want a 3b model being
+able to navigate the ui. like the layers of clearglass. and tv ui." · "its a layer of the ui right? and remember to stay as decomposed as
+possible" · "okay now nexus nerve. these are disposable components for emerge. like i dont want any of these hard coded. like
+emergentgraphics is a shell and the rest are drag and drop, can be removed or added." · "like layers are completely disposable. look at and
+expand the spec as you go".
+
+This expands §2.1, §2.2 and §2.3. The sections above are kept as written. What is built is said as built, with its evidence in LEDGER.md;
+the rest is marked.
+
+### 2.1, expanded: a UI file is a field of kind scene; each element is a field (DECIDED, his; part built)
+- Every .eg file is a field (Emerge: box = field). A UI file is a field of **kind scene**: Emerge's kind registry
+  (`emerge/kinds/scene.eg`, Nexus 0.60.703) hands it to EGX's player. Built (L-059).
+- **Each element is a field that adapts to the page.** A size written in the file is the element's *preferred* size, never fixed. Hard:
+  inside its parent, no overlap, no smaller than its smallest usable size. When the page is short, each element gives up what it has above
+  its smallest, in proportion. When even the smallest sizes cannot fit, the element that weighs least folds, and the fold is named with its
+  cause. Built, first slice (L-062; `tests/fluid.eg`, 10 sizes, 506 checks).
+  - Not yet: changing shape (a row becomes a column), and the soft constraints between groups (alignment, signal order).
+
+### 2.2, expanded: layers are disposable components on a shell (DECIDED, his; built)
+§2.2 already said the engine must not hard-code layer names. Today that is done like this:
+- **The shell** is the engine and the player: scene → layout → pixels, input, the window. It names no layer above the scene.
+- **Each layer above the scene is a component**: one box file in `egx/components/`, of kind component. It declares its **layer** (depth:
+  higher is drawn later), the **hooks** it answers, what it **does**, and its own settings (any other value). Its code is a code box.
+  `egx/components/schema.eg` is what every component is checked against. It is data, as Emerge's kind schema is.
+- **Hooks** (the interaction contract between the shell and a layer, §2.3): `over(items, view, conf)`, display items drawn over the scene,
+  a layer that takes no clicks; `text(items, view, conf)`, the lines a model reads; `target(items, view, conf, n)`, target n. `view` is
+  `{ w, h, px, py, sel, build, overlay }`. A layer reads what is drawn below it and never changes it.
+- **Composed when built:** native Emerge cannot load code while it runs, so `egx/shell/compose.eg` lists the folder and writes
+  `build/components.eg`. Each hook there calls every component that declares it, in layer order. Drop a file in, or delete one, then
+  compose and build. A file that breaks the schema is skipped and said. With none, the shell runs and the hooks answer nothing. This is
+  the pattern of Emerge's kinds (emerge.adaptive.spec AD14, AD9).
+- **Each layer its own surface, composited by depth** (§2.4, his "each layer is a rendered") is not yet built. Today the components' items
+  are drawn over the scene in the same framebuffer, in layer order.
+- **Drag and drop:** today a component is added or removed as a file. Dragging one in from the builder (ERAVOS's canvas, "expands when drag
+  tools into it using a dag") is phase 11's.
+
+### 2.3, expanded: the interaction field and the Nerve, two layers a model reads (built)
+- **The interaction field** (`egx/components/interaction.eg`, layer 30), his name from Clear Glass (`clear-glass/src/page/field.js`).
+  Every target is numbered with its centre, size and z, decided as a click is decided. The line is Clear Glass's:
+  `#2 button "SEND" (727,536) 69×46 z0 send`. The shell's `--field`, `--press <n>` and `--type "<n> <text>"` let a small model read and drive
+  any EGX UI, the builder included, by number. `--overlay` draws the numbers. Built (L-065; `tests/interaction.eg`).
+- **The Nexus Nerve** (`egx/components/nerve.eg`, layer 20), his spec `docs/nexus-nerve.spec` (Nexus): attention at the pointer. Targets
+  within `radius` are awake, nearest first; outside is shadow space, dimmed when `shadow` is on. Self-contained: either layer can be
+  deleted without the other. Built (`tests/components.eg`).
+- Not yet: the Nerve meeting Nexus's own Nerve (`lib/nerve`, FN2) through Nexus's route; the editor's outline and drag ghost as a
+  component; the builder's panel as a scene file (phase 11k), and editors on the canvas (11l).
+

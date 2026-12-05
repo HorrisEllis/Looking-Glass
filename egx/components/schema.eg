@@ -1,0 +1,14 @@
+// egx/components/schema.eg — what every EGX component declares (C1): the deterministic part every component is checked against, as
+// Emerge's kinds have theirs (emerge/kinds/schema.eg). Data, not code: change it here.
+// James Brooks, 2026-12-05: "these are disposable components for emerge. like i dont want any of these hard coded. like emergentgraphics is
+// a shell and the rest are drag and drop, can be removed or added." · 2026-12-04, for kinds: "schemas and templates for adding new ones."
+
+box component-schema : schema id "egx.component.schema" uuid "919f7dab-c5b9-484e-ba2c-7f33086c890e" {
+  about = "a component declares layer (its depth: higher is drawn later, over lower), hooks (what it answers) and does (what it is for); its code is a code box; its other values are its settings, handed to every hook"
+  required = ["layer", "hooks", "does"]
+  hook_values = ["over", "text", "target"]
+  hooks_about = "over(items, view, conf): items drawn over the scene, taking no clicks · text(items, view, conf): lines a model reads · target(items, view, conf, n): target n, or null"
+  view_about = "view: { w, h, px, py (the pointer; -1 when not known), sel (the selected element, or empty), build (true in the builder), overlay (true when asked to show what models see) }"
+  code_kind = "code"
+  file = "<component>.eg, one per component, in egx/components; the component box's name is the file's name"
+}

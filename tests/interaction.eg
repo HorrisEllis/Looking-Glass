@@ -1,6 +1,8 @@
-// tests/interaction.eg — IF1, the interaction field (egx/host/interaction.eg), checked natively without a window. Run from the repository's root.
+// tests/interaction.eg — IF1, the interaction field (egx/components/interaction.eg, a component), checked natively without a window, through
+// the shell's composed module as the player uses it. Run from the repository's root, after egx/shell/compose.eg has written build/.
 // James Brooks, 2026-12-05: "i want a 3b model being able to navigate the ui. like the layers of clearglass."
-use "../egx/host/interaction.eg" as ia
+use "../build/components/interaction.eg" as ia
+use "../build/components.eg" as parts
 use "../egx/host/scenefile.eg" as sf
 use "../egx/host/builder.eg" as bd
 use "../egx/core/scene.eg" as sc
@@ -25,7 +27,7 @@ for t in ts { kinds = push(kinds, t.kind + ":" + t.id) }
 check_eq("I-01 the chat's targets, in the order drawn", join(kinds, " "), "input:draft button:send")
 check_eq("I-01 the Send line", ia.line(ts[1]), "#2 button \"SEND\" (727,536) 69×46 z0 send")
 check_eq("I-01 the input's words are its placeholder", ts[0].name, "Talking to Nexus.")
-let m = ia.text_map(items, 800, 600)
+let m = parts.text(items, { w: 800, h: 600, px: -1, py: -1, sel: "", build: false, overlay: false })
 print(m)
 check_eq("I-01 the map's first line is target 1", slice(m, 0, 3), "#1 ")
 
@@ -39,8 +41,9 @@ let t2 = ia.targets(sc.flatten(two, {}), 200, 100)
 check_eq("I-02 a target with another drawn over its centre is z1", t2[0].z, 1)
 check_eq("I-02 the one on top is z0", t2[1].z, 0)
 check_eq("I-02 off the frame is z-1", t2[2].z, -1)
-check_eq("I-02 target 2 found by number", ia.target(sc.flatten(two, {}), 200, 100, 2).id, "over")
-check_eq("I-02 no target 9", ia.target(sc.flatten(two, {}), 200, 100, 9), null)
+let v2 = { w: 200, h: 100, px: -1, py: -1, sel: "", build: false, overlay: false }
+check_eq("I-02 target 2 found by number, through the shell", parts.target(sc.flatten(two, {}), v2, 2).id, "over")
+check_eq("I-02 no target 9", parts.target(sc.flatten(two, {}), v2, 9), null)
 
 // I-03: the builder, readable the same way: a small model can select and edit by number, typing only values
 var s = clone(chat.scene)

@@ -1,0 +1,92 @@
+// egx/components/nerve.eg — the Nexus Nerve, a component (C4): attention at the pointer. His spec, docs/nexus-nerve.spec (Nexus): "Nerve is the
+// Attention layer … what's locally knowable right now, in a window of focus centered on where James's attention actually is"; the attention
+// centre follows the mouse; within radius R everything is awake; outside it is shadow space. Delete this file and nothing else changes.
+// James Brooks, 2026-12-05: "okay now nexus nerve. these are disposable components for emerge." · 2026-10-19: "interaction field, nexus
+// nerve, hooking ollama in to feel with".
+// Self-contained on purpose (no use of the interaction field): either can be removed without the other.
+
+box nerve : component id "egx.component.nerve" uuid "5b0719ef-757c-46e6-96de-42877cb40108" {
+  layer = 20
+  hooks = ["text", "over"]
+  does = "attention at the pointer: the targets within radius are awake, nearest first; outside is shadow space, dimmed when shadow is on"
+  radius = 120
+  shadow = false
+  ring = [240, 180, 41]
+
+  box code : code id "egx.component.nerve.code" uuid "32c9021d-591f-46f3-8ea0-1b6748b383bd" {
+    use "../core/items.eg" as itm
+
+    fn known(view) = view.px >= 0 and view.py >= 0
+
+    /** how far the pointer is from the item's box (0 inside it) */
+    fn reach(it, px, py) {
+      let dx = max(max(it.x - px, 0), px - (it.x + it.w))
+      let dy = max(max(it.y - py, 0), py - (it.y + it.h))
+      return floor(sqrt(dx * dx + dy * dy))
+    }
+
+    /** the awake targets: within radius of the pointer, nearest first: [{ id, d, x, y, w, h }] */
+    fn awake(items, view, conf) {
+      var out = []
+      if not known(view) { return out }
+      for it in items {
+        if has(it, "on") {
+          let d = reach(it, view.px, view.py)
+          if d <= conf.radius { out = push(out, { id: it.id, d: d, x: it.x, y: it.y, w: it.w, h: it.h }) }
+        }
+      }
+      // nearest first (insertion: the lists are small)
+      var sorted = []
+      for a in out {
+        var placed = false
+        var next = []
+        for b in sorted {
+          if not placed and a.d < b.d {
+            next = push(next, a)
+            placed = true
+          }
+          next = push(next, b)
+        }
+        if not placed { next = push(next, a) }
+        sorted = next
+      }
+      return sorted
+    }
+
+    /** hook text: where attention is and what is awake */
+    fn text(items, view, conf) {
+      if not known(view) { return "" }                            // no pointer, no attention to say (the shell leaves an empty block out)
+      var ls = ["attention (" + str(view.px) + "," + str(view.py) + ") radius " + str(conf.radius)]
+      for a in awake(items, view, conf) { ls = push(ls, "  awake " + a.id + " " + str(a.d) + "px") }
+      return join(ls, "\n")
+    }
+
+    fn rgb(c) = c[0] * 65536 + c[1] * 256 + c[2]
+
+    /** hook over: shadow space dimmed outside the attention square (when shadow is on); each awake target ringed, the nearest strongest */
+    fn over(items, view, conf) {
+      var out = []
+      if not known(view) { return out }
+      let r = conf.radius
+      if conf.shadow {
+        let x0 = max(view.px - r, 0)
+        let y0 = max(view.py - r, 0)
+        let x1 = min(view.px + r, view.w)
+        let y1 = min(view.py + r, view.h)
+        out = push(out, itm.box("egx-nerve-shade-top", 0, 0, view.w, y0, 0x000000, 110))
+        out = push(out, itm.box("egx-nerve-shade-bottom", 0, y1, view.w, max(view.h - y1, 0), 0x000000, 110))
+        out = push(out, itm.box("egx-nerve-shade-left", 0, y0, x0, max(y1 - y0, 0), 0x000000, 110))
+        out = push(out, itm.box("egx-nerve-shade-right", x1, y0, max(view.w - x1, 0), max(y1 - y0, 0), 0x000000, 110))
+      }
+      let c = rgb(conf.ring)
+      var first = true
+      for a in awake(items, view, conf) {
+        var alpha = 90
+        if first { alpha = 230 }
+        out = push(out, itm.ring("egx-nerve-" + a.id, a.x - 2, a.y - 2, a.w + 4, a.h + 4, 2, c, alpha, 4))
+        first = false
+      }
+      return out
+    }
+  }
+}

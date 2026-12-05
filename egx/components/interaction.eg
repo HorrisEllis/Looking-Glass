@@ -1,0 +1,115 @@
+// egx/components/interaction.eg — the interaction field (his name, from Clear Glass: clear-glass/src/page/field.js), a component (C3). Every
+// target a person can click or type into, numbered 1…n, with its centre (x, y), its size and z, as a text map a small model reads; drawn as
+// numbers and outlines over the scene when the overlay is asked for. Delete this file and the shell still runs: nothing is numbered.
+// James Brooks, 2026-12-05: "i want a 3b model being able to navigate the ui. like the layers of clearglass." · "its a layer of the ui right?"
+// z, as the player decides a click (the topmost item that answers wins): 0 = on top; n = n targets drawn over its centre take the click;
+// -1 = its centre is off the frame.
+
+box interaction : component id "egx.component.interaction" uuid "5e30463b-2118-4ff7-9a83-5a40b2bc2e8e" {
+  layer = 30
+  hooks = ["text", "target", "over"]
+  does = "numbers every target with its centre, size and z: a text map a small model reads and acts on by number; the numbers drawn over the scene on request"
+  tag = [127, 212, 255]
+
+  box code : code id "egx.component.interaction.code" uuid "1d4f474c-8363-4091-9421-25af22560bd9" {
+    use "../core/items.eg" as itm
+
+    fn centre(it) = { x: it.x + idiv(it.w, 2), y: it.y + idiv(it.h, 2) }
+
+    fn covers(it, p) = p.x >= it.x and p.x < it.x + it.w and p.y >= it.y and p.y < it.y + it.h
+
+    /** the words an item shows: a button's label, an input's typed text or placeholder (its text item, id + ".label" / ".text") */
+    fn words_of(items, id) {
+      for it in items {
+        if it.type == "text" and (it.id == id + ".label" or it.id == id + ".text") { return str(it.text) }
+      }
+      return ""
+    }
+
+    /** the targets of a frame of size w x h: [{ n, id, kind, name, on, input, x, y, w, h, z, box }] in the order drawn */
+    fn targets(items, w, h) {
+      var out = []
+      var i = 0
+      for it in items {
+        if has(it, "on") {
+          let c = centre(it)
+          var z = 0
+          if c.x < 0 or c.y < 0 or c.x >= w or c.y >= h { z = -1 } else {
+            var j = 0
+            for o in items {
+              if j > i and has(o, "on") and covers(o, c) { z = z + 1 }
+              j = j + 1
+            }
+          }
+          var kind = "button"
+          var input = ""
+          if has(it, "input") {
+            kind = "input"
+            input = it.input
+          }
+          var name = words_of(items, it.id)
+          if len(trim(name)) == 0 { name = it.id }                // no words of its own (a swatch): its id names it, as aria-label does
+          out = push(out, { n: len(out) + 1, id: it.id, kind: kind, name: name, on: it.on, input: input, x: c.x, y: c.y, w: it.w, h: it.h, z: z,
+            box: { x: it.x, y: it.y, w: it.w, h: it.h } })
+        }
+        i = i + 1
+      }
+      return out
+    }
+
+    fn quote(s) = "\"" + replace(replace(s, "\\", "\\\\"), "\"", "\\\"") + "\""
+
+    /** one target as the line a small model reads: #3 button "Send" (727,536) 69×46 z0 send — Clear Glass's line, then the id */
+    fn line(t) = "#" + str(t.n) + " " + t.kind + " " + quote(t.name) + " (" + str(t.x) + "," + str(t.y) + ") " + str(t.w) + "×" + str(t.h) + " z" + str(t.z) + " " + t.id
+
+    /** the texts on the frame that are not a target's own words: what a model reads to know where it is */
+    fn texts(items, w, h) {
+      var own = []
+      for it in items { if has(it, "on") { own = push(own, it.id) } }
+      var out = []
+      for it in items {
+        if it.type == "text" and len(trim(str(it.text))) > 0 {
+          var mine = false
+          for o in own { if it.id == o + ".label" or it.id == o + ".text" { mine = true } }
+          let c = centre(it)
+          if not mine and c.x >= 0 and c.y >= 0 and c.x < w and c.y < h { out = push(out, { id: it.id, text: str(it.text), x: c.x, y: c.y }) }
+        }
+      }
+      return out
+    }
+
+    /** hook text: the targets, then the texts (· "…" (x,y)) */
+    fn text(items, view, conf) {
+      var ls = []
+      for t in targets(items, view.w, view.h) { ls = push(ls, line(t)) }
+      for t in texts(items, view.w, view.h) { ls = push(ls, "· " + quote(t.text) + " (" + str(t.x) + "," + str(t.y) + ")") }
+      return join(ls, "\n")
+    }
+
+    /** hook target: target n, or null */
+    fn target(items, view, conf, n) {
+      for t in targets(items, view.w, view.h) { if t.n == n { return t } }
+      return null
+    }
+
+    fn rgb(c) = c[0] * 65536 + c[1] * 256 + c[2]
+
+    /** hook over: with the overlay asked for, each target outlined and its number on a tag at its top-left (a layer that takes no clicks) */
+    fn over(items, view, conf) {
+      var out = []
+      if not view.overlay { return out }
+      let c = rgb(conf.tag)
+      for t in targets(items, view.w, view.h) {
+        if t.z >= 0 {
+          let b = t.box
+          let label = "#" + str(t.n)
+          let tw = 8 * len(label) + 6
+          out = push(out, itm.ring("egx-if-" + str(t.n), b.x, b.y, b.w, b.h, 1, c, 200, 2))
+          out = push(out, itm.box("egx-if-" + str(t.n) + "-tag", b.x, b.y, tw, 12, 0x08223A, 230))
+          out = push(out, itm.words("egx-if-" + str(t.n) + "-n", b.x, b.y, tw, 12, label, c, 1))
+        }
+      }
+      return out
+    }
+  }
+}

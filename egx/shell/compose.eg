@@ -1,0 +1,171 @@
+// egx/shell/compose.eg — the shell's components, composed (C2): lists egx/components/, checks each file against schema.eg, and writes
+// build/components.eg, the one module the shell uses. Each hook there calls every component that declares it, in layer order (lowest first:
+// drawn first, under the higher ones). A file that breaks the schema is skipped and said; with no components the hooks answer nothing and the
+// shell still runs. Drop a component in or delete one, compose, build: nothing else changes.
+// James Brooks, 2026-12-05: "these are disposable components for emerge. like i dont want any of these hard coded. like emergentgraphics is a
+// shell and the rest are drag and drop, can be removed or added." · "like layers are completely disposable." The pattern is Emerge's kinds
+// (emerge.adaptive.spec AD14, AD9): native Emerge cannot load code while it runs, so a shell is composed when it is built.
+// Run from the repository's root: compose [components dir] [out dir]   (egx/components, build). Native subset: yes.
+use "<emerge>/box.eg" as box
+
+fn ends(s, p) = len(s) >= len(p) and slice(s, len(s) - len(p), len(s)) == p
+
+fn alias(name) = "c_" + replace(name, "-", "_")
+
+fn is_in(xs, x) {
+  for y in xs { if y == x { return true } }
+  return false
+}
+
+/** why a component box breaks the schema, or null */
+fn why_not(b, base, schema) {
+  if b.kind != "component" { return "its first box is a " + b.kind + ", not a component" }
+  if b.name != base { return "it declares component " + b.name + ", but a component's name is its file's name (" + b.name + ".eg)" }
+  for f in schema.required {
+    if not has(b.fields, f) { return "component " + b.name + " does not declare " + f + " (" + schema.about + ")" }
+  }
+  if type_of(b.fields.layer) != "num" { return "component " + b.name + ": layer is a number" }
+  if type_of(b.fields.hooks) != "list" { return "component " + b.name + ": hooks is a list" }
+  for h in b.fields.hooks {
+    if not is_in(schema.hook_values, h) { return "component " + b.name + ": hook " + str(h) + " is not one of " + join(schema.hook_values, ", ") }
+  }
+  var code = null
+  for c in b.boxes { if c.kind == schema.code_kind { code = c } }
+  if code == null { return "component " + b.name + " carries no code box" }
+  for k in b.order {
+    if find_text(k, ".") >= 0 { return "component " + b.name + ": setting " + k + " is not a plain name" }
+  }
+  return null
+}
+
+fn code_of(b, kind) {
+  for c in b.boxes { if c.kind == kind { return c.text } }
+  return ""
+}
+
+/** a component's code with its uses pointed at egx/ from where it is written (out/components/) */
+fn pointed(text, dir, out) {
+  var up = ""
+  for part in split(out + "/components", "/") {
+    if len(part) > 0 and part != "." { up = up + "../" }
+  }
+  let parent = slice(dir, 0, max(len(dir) - len("/components"), 0))
+  return replace(replace(text, "use \"./", "use \"" + up + dir + "/"), "use \"../", "use \"" + up + parent + "/")
+}
+
+/** the components found, in layer order (then by name): [{ name, layer, hooks, conf_lines, code }] and what was skipped */
+fn found(dir, schema) {
+  var ok = []
+  var skipped = []
+  for n in list_dir(dir) {
+    if ends(n, ".eg") and n != "schema.eg" {
+      let base = slice(n, 0, len(n) - 3)
+      let p = box.parse(read_file(dir + "/" + n), [schema.code_kind])
+      var why = null
+      if not p.ok { why = p.why } else if len(p.boxes) == 0 { why = "no box" } else { why = why_not(p.boxes[0], base, schema) }
+      if why != null { skipped = push(skipped, n + ": " + why) } else {
+        let b = p.boxes[0]
+        var conf = []
+        for k in b.order {
+          if k != "hooks" and k != "does" { conf = push(conf, "  c[\"" + k + "\"] = " + box.show(b.fields[k])) }
+        }
+        ok = push(ok, { name: b.name, layer: b.fields.layer, hooks: b.fields.hooks, conf: conf, code: code_of(b, schema.code_kind) })
+      }
+    }
+  }
+  // layer order, then name: insertion, the lists are small
+  var sorted = []
+  for a in ok {
+    var placed = false
+    var next = []
+    for b in sorted {
+      if not placed and (a.layer < b.layer or (a.layer == b.layer and a.name < b.name)) {
+        next = push(next, a)
+        placed = true
+      }
+      next = push(next, b)
+    }
+    if not placed { next = push(next, a) }
+    sorted = next
+  }
+  return { ok: sorted, skipped: skipped }
+}
+
+/** the text of out/components.eg for these components */
+fn module_text(cs) {
+  var ls = ["// build/components.eg — composed by egx/shell/compose.eg from egx/components/. Do not edit: add, change or delete a component there",
+    "// and compose again. Each hook calls every component that declares it, in layer order (lowest first)."]
+  for c in cs { ls = push(ls, "use \"./components/" + c.name + ".eg\" as " + alias(c.name)) }
+  ls = push(ls, "")
+  var names = []
+  for c in cs { names = push(names, box.show(c.name)) }
+  ls = push(ls, "fn names() = [" + join(names, ", ") + "]")
+  var draws = "false"
+  for c in cs { if is_in(c.hooks, "over") { draws = "true" } }
+  ls = push(ls, "/** whether any component draws over the scene (the shell redraws on a pointer move only then) */")
+  ls = push(ls, "fn draws() = " + draws)
+  for c in cs {
+    ls = push(ls, "")
+    ls = push(ls, "fn conf_" + alias(c.name) + "() \{")
+    ls = push(ls, "  var c = \{\}")
+    for l in c.conf { ls = push(ls, l) }
+    ls = push(ls, "  return c")
+    ls = push(ls, "\}")
+  }
+  ls = push(ls, "")
+  ls = push(ls, "/** every component's items over the scene, lowest layer first (drawn first) */")
+  ls = push(ls, "fn over(items, view) \{")
+  ls = push(ls, "  var out = []")
+  for c in cs {
+    if is_in(c.hooks, "over") { ls = push(ls, "  for x in " + alias(c.name) + ".over(items, view, conf_" + alias(c.name) + "()) \{ out = push(out, x) \}") }
+  }
+  ls = push(ls, "  return out")
+  ls = push(ls, "\}")
+  ls = push(ls, "")
+  ls = push(ls, "/** every component's lines for a model, one block each */")
+  ls = push(ls, "fn text(items, view) \{")
+  ls = push(ls, "  var ls = []")
+  for c in cs {
+    if is_in(c.hooks, "text") {
+      ls = push(ls, "  let t_" + alias(c.name) + " = " + alias(c.name) + ".text(items, view, conf_" + alias(c.name) + "())")
+      ls = push(ls, "  if len(t_" + alias(c.name) + ") > 0 \{ ls = push(ls, t_" + alias(c.name) + ") \}")
+    }
+  }
+  ls = push(ls, "  return join(ls, \"\\n\")")
+  ls = push(ls, "\}")
+  ls = push(ls, "")
+  ls = push(ls, "/** target n from the first component that answers, or null when none does */")
+  ls = push(ls, "fn target(items, view, n) \{")
+  ls = push(ls, "  var t = null")
+  for c in cs {
+    if is_in(c.hooks, "target") { ls = push(ls, "  if t == null \{ t = " + alias(c.name) + ".target(items, view, conf_" + alias(c.name) + "(), n) \}") }
+  }
+  ls = push(ls, "  return t")
+  ls = push(ls, "\}")
+  return join(ls, "\n") + "\n"
+}
+
+let a = args()
+var dir = "egx/components"
+var out = "build"
+if len(a) > 0 { dir = a[0] }
+if len(a) > 1 { out = a[1] }
+if not path_exists(dir + "/schema.eg") {
+  eprint("compose: no component schema at " + dir + "/schema.eg (the one thing every component is checked against)")
+  exit(2)
+}
+let sp = box.parse(read_file(dir + "/schema.eg"), [])
+if not sp.ok or len(sp.boxes) == 0 {
+  eprint("compose: " + dir + "/schema.eg: " + sp.why)
+  exit(2)
+}
+let schema = sp.boxes[0].fields
+let f = found(dir, schema)
+for s in f.skipped { eprint("compose: component skipped, " + s) }
+if not path_exists(out) { make_dir(out) }
+if not path_exists(out + "/components") { make_dir(out + "/components") }
+for c in f.ok { write_file(out + "/components/" + c.name + ".eg", pointed(c.code, dir, out) + "\n") }
+write_file(out + "/components.eg", module_text(f.ok))
+var names = []
+for c in f.ok { names = push(names, c.name + " (layer " + str(c.layer) + ")") }
+if len(names) == 0 { print("compose: no components; the shell runs with none") } else { print("compose: " + join(names, ", ")) }

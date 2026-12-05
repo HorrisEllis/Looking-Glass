@@ -1,0 +1,14 @@
+// egx/core/items.eg — display items made by hand, in the shape scene.eg's flatten gives and raster.eg draws: for a layer drawn over the
+// scene (a component's over hook). Part of the core every component stands on. Native subset: yes.
+
+/** a filled box: colour c (0xRRGGBB), alpha a (0..255) */
+fn box(id, x, y, w, h, c, a) = { type: "rect", id: id, x: x, y: y, w: w, h: h, radius: 0, opacity: 255, fill: { kind: "solid", c: c, a: a },
+  border: null, shadow: null, maps: null }
+
+/** an edge only, width px wide, rounded by radius */
+fn ring(id, x, y, w, h, width, c, a, radius) = { type: "rect", id: id, x: x, y: y, w: w, h: h, radius: radius, opacity: 255, fill: null,
+  border: { width: width, c: c, a: a }, shadow: null, maps: null }
+
+/** one line of words at scale (1 = the 5 x 8 font's size; the face in use when one is loaded) */
+fn words(id, x, y, w, h, s, c, scale) = { type: "text", id: id, x: x, y: y, w: w, h: h, text: s, c: c, scale: scale, center: true, end: false,
+  lines: null, line: 11 * scale, maps: null }

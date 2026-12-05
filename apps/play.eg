@@ -20,6 +20,9 @@
 //   egx-play.exe <scene> [--build] --field: the interaction field (IF1) as text, no window: each target numbered with its centre, size, z
 //   and id, then the texts on screen. --press <n> clicks target n; --type "<n> <text>" types into input n and presses Enter. In build mode
 //   a target in the scene is selected and the panel's targets edit it, so a small model can read and change any EGX UI by number.
+//   --overlay shows what models see (the components' layers asked to draw it); --pointer x,y says where the pointer is without a window.
+//   The interaction field, the nerve and every other layer over the scene are components (egx/components/, composed into
+//   build/components.eg by egx/shell/compose.eg before this is built): none is named here. Build: compose, then emerge.exe apps/play.eg.
 // Memory: each event is one pass in its own region (regions per gate); the state below is what a pass hands on.
 use "../egx/core/render.eg" as rn
 use "../egx/core/scene.eg" as sc
@@ -30,7 +33,8 @@ use "../egx/host/http.eg" as http
 use "../egx/host/builder.eg" as bd
 use "../egx/core/fb.eg" as fb
 use "../egx/core/text.eg" as tx
-use "../egx/host/interaction.eg" as ia
+use "../egx/core/raster.eg" as rs
+use "../build/components.eg" as parts                           // the shell's components, composed by egx/shell/compose.eg (C2)
 
 fn sized(scene, w, h) {
   var s = clone(scene)
@@ -155,6 +159,7 @@ fn draw(st) {
   let items = rn.render(shown(view, surface.width(), surface.height()), {})
   if st.build and st.sel != "" { outline(items, st.sel) }
   if st.build and st.drag != null { ghost(st.drag) }
+  rs.draw_all(parts.over(items, view_of(st, surface.width(), surface.height())))   // the components' layers, over the scene
   surface.show()
 }
 
@@ -353,15 +358,18 @@ fn act(st, it) {
   return s
 }
 
+/** what the components are handed: the frame's size, the pointer, the selection, the mode, and whether to show what models see */
+fn view_of(st, w, h) = { w: w, h: h, px: st.px, py: st.py, sel: st.sel, build: st.build, overlay: st.overlay }
+
 /** IF1: target n of the frame acted on as a click would act on it (his, 2026-12-05: "i want a 3b model being able to navigate the ui");
     with text, typed into the input first and Enter pressed. A covered or missing target is refused, named. */
 fn press(st, w, h, n, text) {
   var s = clone(st)
   sc.set_ctx(ctx_of(s))
   let items = sc.flatten(shown(s, w, h), {})
-  let t = ia.target(items, w, h, n)
+  let t = parts.target(items, view_of(s, w, h), n)
   if t == null {
-    s.vals.status = "no target #" + str(n) + " (read the field again: --field)"
+    s.vals.status = "no target #" + str(n) + " (read the field again: --field; no component numbers targets when the interaction field is removed)"
     return s
   }
   if t.z != 0 {
@@ -399,6 +407,9 @@ var building = false
 var pixel_font = false
 var sel0 = ""
 var field_map = false
+var overlay = false
+var px0 = -1
+var py0 = -1
 var ops = []
 var i = 0
 while i < len(a) {
@@ -413,6 +424,16 @@ while i < len(a) {
     i = i + 1
   } else if a[i] == "--select" and i + 1 < len(a) {
     sel0 = a[i + 1]
+    i = i + 2
+  } else if a[i] == "--overlay" {
+    overlay = true
+    i = i + 1
+  } else if a[i] == "--pointer" and i + 1 < len(a) {
+    let xy = split(a[i + 1], ",")
+    if len(xy) == 2 {
+      px0 = num(xy[0])
+      py0 = num(xy[1])
+    }
     i = i + 2
   } else if a[i] == "--field" {
     field_map = true
@@ -446,7 +467,7 @@ if not pixel_font {
 // pointing at what the pass made after region_end freed it (2026-12-02: the chat window died on a typed key, "a map key must be a string")
 let gate = region_begin()
 var st = { scene: first.scene, text: first.text, data: {}, vals: { status: "" }, hover: "", confirm: "", scroll: {}, ticks: 0, pending: [],
-  build: building, boxes: first.boxes, sel: sel0, path: path, drag: null, pick: -1, pick_sel: "" }
+  build: building, boxes: first.boxes, sel: sel0, path: path, drag: null, pick: -1, pick_sel: "", px: px0, py: py0, overlay: overlay }
 st.vals[bd.INPUT] = ""
 st = read_all(st)
 if st.vals.status == "" { st.vals.status = "playing " + path }
@@ -478,7 +499,7 @@ var win_w = st.scene.size.w
 if building { win_w = win_w + bd.W }
 if field_map {                                                     // IF1: the interaction field as text, no window
   sc.set_ctx(ctx_of(st))
-  print(ia.text_map(sc.flatten(shown(st, win_w, st.scene.size.h), {}), win_w, st.scene.size.h))
+  print(parts.text(sc.flatten(shown(st, win_w, st.scene.size.h), {}), view_of(st, win_w, st.scene.size.h)))
   exit(0)
 }
 if len(ops) > 0 and shot == "" and not building { exit(0) }      // edits only: done, the file is saved
@@ -486,6 +507,7 @@ if shot != "" {
   sc.set_ctx(ctx_of(st))
   let items = rn.render(shown(st, win_w, st.scene.size.h), {})
   if st.build and st.sel != "" { outline(items, st.sel) }
+  rs.draw_all(parts.over(items, view_of(st, win_w, st.scene.size.h)))
   write_bytes(shot, bmp.encode())
   print("egx-play: " + st.vals.status + "; frame written to " + shot)
   exit(0)
@@ -556,6 +578,8 @@ while open {
       }
     }
   } else if what == "move" and st.build and st.drag != null {
+    st.px = surface_x()
+    st.py = surface_y()
     st.drag.dx = surface_x() - st.drag.x0
     st.drag.dy = surface_y() - st.drag.y0
     redraw = true
@@ -564,6 +588,9 @@ while open {
     st.drag = null
     redraw = true
   } else if what == "move" {
+    st.px = surface_x()
+    st.py = surface_y()
+    if parts.draws() { redraw = true }                             // a component's layer follows the pointer (the nerve's attention)
     let it = hit(items_now(st, surface.width(), surface.height()), surface_x(), surface_y(), fn(x) = has(x, "on"))
     var id = ""
     if it != null { id = it.id }
