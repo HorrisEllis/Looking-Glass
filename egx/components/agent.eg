@@ -1,0 +1,99 @@
+// egx/components/agent.eg — IF2, the agent door: a layer an agent connects to. An agent on this machine sends packets to its port, one
+// command each, and they come into the shell as virtual input through the events hook, down the same road as a person's pointer and keys
+// (the input hook first, then the scene). With the interaction field's text (what is where, by number) a small model can see the UI and
+// work it. Disposable like every component: delete this file and compose, and nothing names it.
+// James Brooks, 2026-12-05: "those layers are also for agents to connect with. like virtual inputs." · "this is also meant to help slms
+// build immensely powerful and beautul ui. but also for humans alos." · "like we need hooks to connect things. open ended."
+// The packets (a line each; x, y in the window's pixels):  move x y · down x y · up x y · click x y · key <code> · type <text> · wheel <n>
+
+box agent : component id "egx.component.agent" uuid "6b537521-74ff-412c-b92e-d85c57c709f0" {
+  layer = 50
+  hooks = ["events", "text", "over"]
+  does = "lets an agent on this machine drive the UI with virtual pointer and keys, sent as packets to its port; shows where the agent points"
+  port = 7796
+  most = 64
+  mark = [127, 255, 170]
+  box code : code id "egx.component.agent.code" uuid "4e2251a4-4676-4f9e-aa3d-2ca00e734ce8" {
+    use "../core/items.eg" as itm
+    var door = null                                       // the packet handle, opened on the first tick
+    var refused = false
+    var last_x = -1
+    var last_y = -1
+
+    fn words_of(s) {
+      var out = []
+      for w in split(s, " ") { if len(w) > 0 { out = push(out, w) } }
+      return out
+    }
+
+    fn whole(s) {
+      if len(s) == 0 { return false }
+      for i in 0..len(s) {
+        let c = slice(s, i, i + 1)
+        if find_text("0123456789-", c) < 0 { return false }
+      }
+      return true
+    }
+
+    /** one packet's events (a click is a down then an up; type is one key per character); [] when it is not a command */
+    fn events_of(line) {
+      let w = words_of(trim(line))
+      if len(w) == 0 { return [] }
+      let c = w[0]
+      if (c == "move" or c == "down" or c == "up" or c == "click") and len(w) == 3 and whole(w[1]) and whole(w[2]) {
+        let x = num(w[1])
+        let y = num(w[2])
+        last_x = x
+        last_y = y
+        if c == "click" {
+          return [{ what: "move", x: x, y: y, from: "agent" }, { what: "down", x: x, y: y, from: "agent" }, { what: "up", x: x, y: y, from: "agent" }]
+        }
+        return [{ what: c, x: x, y: y, from: "agent" }]
+      }
+      if c == "key" and len(w) == 2 and whole(w[1]) { return [{ what: "key", key: num(w[1]), from: "agent" }] }
+      if c == "wheel" and len(w) == 2 and whole(w[1]) { return [{ what: "wheel", key: num(w[1]), from: "agent" }] }
+      if c == "type" and len(w) >= 2 {
+        let text = slice(trim(line), 5, len(trim(line)))
+        var out = []
+        for b in bytes(text) { out = push(out, { what: "key", key: num(b), from: "agent" }) }
+        return out
+      }
+      return []
+    }
+
+    /** hook events: what agents sent since the last tick, at most conf.most packets */
+    fn events(view, conf) {
+      if door == null and not refused {
+        door = packet_listen(conf.port)
+        if door == null { refused = true }
+      }
+      if door == null { return [] }
+      var out = []
+      var n = 0
+      var reading = true
+      while reading and n < conf.most {
+        let got = packet_read(door, 0)
+        if got == null { reading = false } else {
+          for line in split(got, "\n") { for e in events_of(line) { out = push(out, e) } }
+          n += 1
+        }
+      }
+      return out
+    }
+
+    /** hook text: how an agent connects, said where a model reads the UI */
+    fn text(items, view, conf) {
+      var said = "listening on 127.0.0.1:" + str(conf.port)
+      if refused { said = "port " + str(conf.port) + " is taken: no agent door" }
+      if door == null and not refused { said = "opens on the first tick, at 127.0.0.1:" + str(conf.port) }
+      return "agent door: " + said + " (a packet a line: move x y · down x y · up x y · click x y · key <code> · type <text> · wheel <n>)"
+    }
+
+    /** hook over: where the agent last pointed, a small cross, so a person sees what the agent does */
+    fn over(items, view, conf) {
+      if last_x < 0 { return [] }
+      let c = conf.mark[0] * 65536 + conf.mark[1] * 256 + conf.mark[2]
+      return [itm.box("egx-agent-h", last_x - 7, last_y, 15, 1, c, 255), itm.box("egx-agent-v", last_x, last_y - 7, 1, 15, c, 255)]
+    }
+  }
+}
