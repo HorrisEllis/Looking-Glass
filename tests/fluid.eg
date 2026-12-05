@@ -6,6 +6,7 @@ use "../egx/host/scenefile.eg" as sf
 use "../egx/core/scene.eg" as sc
 use "../egx/core/render.eg" as rn
 use "../egx/core/fb.eg" as fb
+use "../egx/core/bmp.eg" as bmp
 
 var passed = 0
 var failed = []
@@ -33,8 +34,10 @@ fn walk(el, m, where) {
       if not inside(it, me) { fail(where + ": " + k.id + " " + str([it.x, it.y, it.w, it.h]) + " is outside " + el.id + " " + str([me.x, me.y, me.w, me.h])) }
       else { passed += 1 }
       if has(el, "layout") and prev != null {
+        var dir = el.layout.dir
+        for r in sc.reshaped() { if r.id == el.id { dir = r.to } }    // F2b: laid out as the shape it took
         var apart = prev.x + prev.w <= it.x
-        if el.layout.dir == "col" { apart = prev.y + prev.h <= it.y }
+        if dir == "col" { apart = prev.y + prev.h <= it.y }
         if not apart { fail(where + ": " + k.id + " overlaps " + prev.id + " in " + el.id) } else { passed += 1 }
       }
       if has(el, "layout") { prev = it }
@@ -70,6 +73,7 @@ for name in ["scenes/chat.eg", "scenes/cos.eg"] {
     s.size = { w: wh[0], h: wh[1] }
     let items = rn.render(s, {})
     walk(s.root, by_id(items), name + " at " + str(wh[0]) + " x " + str(wh[1]))
+    for r in sc.reshaped() { print("  " + str(wh[0]) + " x " + str(wh[1]) + ": " + r.id + " " + r.why) }
     let f = sc.folded()
     if len(f) > 0 {
       var ids = []
@@ -78,6 +82,40 @@ for name in ["scenes/chat.eg", "scenes/cos.eg"] {
     }
   }
 }
+// F2b: changing shape. A bar of three buttons, a row; on a narrow page it becomes a column (taller than the 40 it asks for) before anything
+// folds; with shape = "fixed" it keeps its row and folds instead. His, 2026-12-05: "fluid. get it fluid nothing less."
+fn bar_scene(w, shape) {
+  var lay = { dir: "row", gap: 8, align: "stretch" }
+  if shape != "" { lay.shape = shape }
+  return { egx: 1, size: { w: w, h: 300 }, background: [0, 0, 0], root: { id: "r", type: "group", layout: { dir: "col", gap: 4, align: "stretch" }, children: [
+    { id: "bar", type: "group", h: 40, layout: lay, children: [
+      { id: "one", type: "button", w: 120, label: "One", on: "refresh" },
+      { id: "two", type: "button", w: 120, label: "Two", on: "refresh" },
+      { id: "three", type: "button", w: 120, label: "Three", on: "refresh" }] },
+    { id: "body", type: "rect", grow: 1, fill: [20, 20, 20] }] } }
+}
+fn check_eq(name, got, want) {
+  if got != want { fail("{name}: got {repr(got)}, wanted {repr(want)}") } else { passed += 1 }
+}
+let wide = bar_scene(600, "")
+let wm = by_id(rn.render(wide, {}))
+check_eq("F2b-01 wide: a row", wm["one"].y == wm["three"].y, true)
+check_eq("F2b-01 wide: nothing reshaped", len(sc.reshaped()), 0)
+let narrow = bar_scene(110, "")
+let nm = by_id(rn.render(narrow, {}))
+walk(narrow.root, nm, "F2b-02 at 110 x 300")
+check_eq("F2b-02 narrow: the bar became a column", len(sc.reshaped()) == 1 and sc.reshaped()[0].id == "bar" and sc.reshaped()[0].to == "col", true)
+check_eq("F2b-02 narrow: stacked, one under the other", nm["one"].y < nm["two"].y and nm["two"].y < nm["three"].y, true)
+check_eq("F2b-02 narrow: nothing folded", len(sc.folded()), 0)
+check_eq("F2b-02 narrow: the bar asked for the column's height", nm["bar"].h > 40, true)
+check_eq("F2b-02 narrow: the body still below it", nm["body"].y >= nm["bar"].y + nm["bar"].h, true)
+print("F2b at 110 x 300: " + sc.reshaped()[0].why)
+write_bytes("build/f2b-narrow.bmp", bmp.encode())               // to be looked at
+let fixed = bar_scene(110, "fixed")
+rn.render(fixed, {})
+check_eq("F2b-03 shape fixed: no reshape", len(sc.reshaped()), 0)
+check_eq("F2b-03 shape fixed: it folds instead", len(sc.folded()) > 0, true)
+
 for x in failed { print("FAILED " + x) }
 print("checks passed: " + str(passed) + ", failed: " + str(len(failed)))
 if len(failed) > 0 { exit(1) }

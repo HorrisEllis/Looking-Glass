@@ -37,6 +37,7 @@ let LIST_ONLY = ["each", "row", "from"]
 let MAX_PIXELS = 16777216                          // the framebuffer's limit (fb.init)
 let ALIGNS = ["start", "center", "end", "stretch"]
 let DIRS = ["col", "row"]                          // a layout's directions; the builder offers these as its choice (11e)
+let SHAPES = ["free", "fixed"]                     // F2b: whether a layout may change shape (free, the default) or keeps its dir
 let FROMS = ["start", "end"]                       // where a list's rows start from
 let ALIGN_LIST = join(ALIGNS, ", ")
 let TYPE_LIST = join(TYPES, ", ")
@@ -102,12 +103,13 @@ fn shadow_errors(v, path) {
 
 fn layout_errors(v, path) {
   if type_of(v) != "map" { return ["{path}: a map with dir, gap, pad, align"] }
-  var errs = unknown_keys(v, ["dir", "gap", "pad", "align"], path)
+  var errs = unknown_keys(v, ["dir", "gap", "pad", "align", "shape"], path)
   if not has(v, "dir") { errs = errs + ["{path}: missing \"dir\" (\"col\" or \"row\")"] }
   else if not (DIRS contains v.dir) { errs = errs + ["{path}.dir: \"col\" or \"row\", got {repr(v.dir)}"] }
   if has(v, "gap") { errs = errs + num_errors(v.gap, "{path}.gap", 0, 4096) }
   if has(v, "pad") { errs = errs + num_errors(v.pad, "{path}.pad", 0, 4096) }
   if has(v, "align") and not (ALIGNS contains v.align) { errs = errs + ["{path}.align: one of {ALIGN_LIST}, got {repr(v.align)}"] }
+  if has(v, "shape") and not (SHAPES contains v.shape) { errs = errs + ["{path}.shape: \"free\" or \"fixed\", got {repr(v.shape)}"] }
   return errs
 }
 
@@ -310,6 +312,7 @@ fn check(scene) {
 var items = []
 var ctx = { data: {}, vals: {}, hover: "", confirm: "", scroll: {} }
 var row = {}                                               // the row a list is placing now (its fields bind "{field}")
+var shapes = []                                            // F2b: what changed shape in this frame ({ id, path, from, to, why })
 var folds = []                                             // F2: what folded in this frame, each with its cause ({ id, path, why })
 
 /** what is true now, from the host: data (name → list of rows), vals (name → value), hover, confirm (ids), scroll (list id → first row) */
@@ -390,12 +393,13 @@ fn sizes_along(kids, inner_main, inner_cross, spacing, main_key, vars, path) {
       auto = push(auto, false)
       total_w += g
       last_grow = i
-    } else if has(k, main_key) and k[main_key] == "auto" {
+    } else if not has(k, main_key) or k[main_key] == "auto" {    // F2b: a child laid along a shape its parent took, with no size that way, is auto
       main = push(main, 0)
       weight = push(weight, 0)
       auto = push(auto, true)
     } else {
-      let m = ranged(vr.num_of(k[main_key], vars, "{kp}.{main_key}"), 0, 65536, "{kp}.{main_key}")
+      var m = ranged(vr.num_of(k[main_key], vars, "{kp}.{main_key}"), 0, 65536, "{kp}.{main_key}")
+      if main_key == "h" { m = max(m, reshape_h(k, inner_cross, vars, kp)) }   // F2b: a row that must become a column asks for its height
       main = push(main, m)
       weight = push(weight, 0)
       auto = push(auto, false)
@@ -479,9 +483,16 @@ fn smallest(el, key, vars, path) {
     sum += f
     most = max(most, f)
   }
-  if along { return sum + gp * max(len(kids) - 1, 0) + 2 * pad }
+  if along {
+    let as_is = sum + gp * max(len(kids) - 1, 0) + 2 * pad
+    if shape_free(lay) { return min(as_is, most + 2 * pad) }          // F2b: a layout free to change shape can be as small as its other shape across
+    return as_is
+  }
   return most + 2 * pad
 }
+
+/** F2b: whether a layout may change shape (it may unless it says shape = "fixed") */
+fn shape_free(lay) = lay != null and not (has(lay, "shape") and lay.shape == "fixed")
 
 /** the least el takes along key: its smallest, and never more than the size it asks for */
 fn floor_of(el, key, vars, path) {
@@ -559,13 +570,57 @@ fn fitted(kids, main, inner_main, spacing, main_key, vars, path) {
   return m
 }
 
+/** F2b: what a layout's children need along key (their floors and the gaps between) and across the other (the widest floor) */
+fn need_as(kids, dir, spacing, vars, path) {
+  var mk = "w"
+  var ck = "h"
+  if dir == "col" {
+    mk = "h"
+    ck = "w"
+  }
+  var along = spacing * max(len(kids) - 1, 0)
+  var across = 0
+  for k in kids {
+    along += floor_of(k, mk, vars, "{path}/{k.id}")
+    across = max(across, floor_of(k, ck, vars, "{path}/{k.id}"))
+  }
+  return { along: along, across: across }
+}
+
+/** F2b: the direction a layout lays its children in: the one it asks for, unless they cannot fit that way at their smallest and the other way
+ *  they can; then it changes shape (a row becomes a column, or back), recorded with why. layout.shape = "fixed" keeps it as written. */
+fn shape_dir(el, kids, iw, ih, spacing, vars, path) {
+  let lay = el.layout
+  if has(lay, "shape") and lay.shape == "fixed" { return lay.dir }
+  var other = "col"
+  if lay.dir == "col" { other = "row" }
+  let mine = need_as(kids, lay.dir, spacing, vars, path)
+  var m_main = iw
+  var m_cross = ih
+  if lay.dir == "col" {
+    m_main = ih
+    m_cross = iw
+  }
+  if mine.along <= m_main and mine.across <= m_cross { return lay.dir }
+  let theirs = need_as(kids, other, spacing, vars, path)
+  if theirs.along <= m_cross and theirs.across <= m_main {
+    shapes = push(shapes, { id: el.id, path: path, from: lay.dir, to: other,
+      why: "reshaped {lay.dir} → {other}: here {iw} × {ih}; as a {lay.dir} its children need {mine.along} along at their smallest, as a {other} {theirs.along}" })
+    return other
+  }
+  return lay.dir
+}
+
+/** F2b: what changed shape in the last frame drawn, each { id, path, from, to, why } */
+fn reshaped() = shapes
+
 /** what folded in the last frame drawn, each { id, path, why } */
 fn folded() = folds
 
 /** how tall el needs to be at width w */
 fn auto_h(el, w, vars, path) {
   if not exists(el) { return 0 }
-  if has(el, "h") and el.h != "auto" { return vr.num_of(el.h, vars, "{path}.h") }
+  if has(el, "h") and el.h != "auto" { return max(vr.num_of(el.h, vars, "{path}.h"), reshape_h(el, w, vars, path)) }
   let t = el.type
   if t == "text" {
     let sz = text_size(el, vars, path)
@@ -590,6 +645,8 @@ fn auto_h(el, w, vars, path) {
     for k in kids { if not has(k, "grow") { sum += auto_h(k, iw, vars, "{path}/{k.id}") } }
     return sum + gp * (len(kids) - 1) + 2 * pad
   }
+  let as_col = reshape_h(el, w, vars, path)
+  if as_col >= 0 { return as_col }
   let ws = sizes_along(kids, iw, 0, gp, "w", vars, path)
   var most = 0
   for i, k in kids {
@@ -597,6 +654,23 @@ fn auto_h(el, w, vars, path) {
     else { most = max(most, auto_h(k, ws[i], vars, "{path}/{k.id}")) }
   }
   return most + 2 * pad
+}
+
+/** F2b: a row free to change shape that is too narrow at w for its children as a row, and wide enough for them as a column: the column's
+ *  height (its preferred size gives way to the shape it must take). Otherwise -1. */
+fn reshape_h(el, w, vars, path) {
+  if not exists(el) or not has(el, "children") { return -1 }
+  let lay = lay_of(el)
+  if lay == null or lay.dir != "row" or not shape_free(lay) { return -1 }
+  let kids = filter(el.children, fn(k) = exists(k))
+  if len(kids) == 0 { return -1 }
+  let pad = lay_num(lay, "pad", vars, path)
+  let gp = lay_num(lay, "gap", vars, path)
+  let iw = max(w - 2 * pad, 0)
+  if need_as(kids, "row", gp, vars, path).along <= iw or need_as(kids, "col", gp, vars, path).across > iw { return -1 }
+  var sum = 0
+  for k in kids { sum += auto_h(k, iw, vars, "{path}/{k.id}") }
+  return sum + gp * (len(kids) - 1) + 2 * pad
 }
 
 /** how wide el needs to be, at most maxw */
@@ -698,7 +772,6 @@ fn make_group_item(el, x, y, w, h) {
  *  remainder so the sizes add up exactly. Children larger than the box overflow it; nothing clips yet (STATUS.md, "Not done"). */
 fn lay_children(el, x, y, w, h, vars, path) {
   let lay = el.layout
-  let col_dir = lay.dir == "col"
   var spacing = 0
   if has(lay, "gap") { spacing = vr.num_of(lay.gap, vars, "{path}.layout.gap") }
   var pad = 0
@@ -711,6 +784,7 @@ fn lay_children(el, x, y, w, h, vars, path) {
   let iy = y + pad
   let iw = max(w - 2 * pad, 0)
   let ih = max(h - 2 * pad, 0)
+  let col_dir = shape_dir(el, kids, iw, ih, spacing, vars, path) == "col"   // F2b: it may change shape before anything folds
   var inner_main = iw
   var inner_cross = ih
   var main_key = "w"
@@ -728,7 +802,7 @@ fn lay_children(el, x, y, w, h, vars, path) {
     let kp = "{path}/{k.id}"
     var cs = inner_cross                                   // the cross-axis size
     if align != "stretch" {
-      if k[cross_key] == "auto" {
+      if not has(k, cross_key) or k[cross_key] == "auto" {
         if cross_key == "h" { cs = auto_h(k, main[i], vars, kp) } else { cs = natural_w(k, inner_cross, vars, kp) }
       } else { cs = ranged(vr.num_of(k[cross_key], vars, "{kp}.{cross_key}"), 0, 65536, "{kp}.{cross_key}") }
     }
@@ -945,6 +1019,7 @@ fn flatten(scene, overrides) {
   items = []
   row = {}
   folds = []
+  shapes = []
   let r = scene.root
   var x = 0
   var y = 0

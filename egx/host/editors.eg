@@ -32,6 +32,7 @@ fn fields_of(b) {
 /** the values a field may take, when the scene's rules name them; [] when they do not */
 fn choices(name) {
   if name == "layout.dir" { return sc.DIRS }
+  if name == "layout.shape" { return sc.SHAPES }
   if name == "layout.align" { return sc.ALIGNS }
   if name == "from" { return sc.FROMS }
   return []
