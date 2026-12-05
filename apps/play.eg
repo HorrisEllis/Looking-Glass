@@ -35,6 +35,7 @@ use "../egx/core/fb.eg" as fb
 use "../egx/core/text.eg" as tx
 use "../egx/core/raster.eg" as rs
 use "../egx/core/motion.eg" as mo
+use "../egx/core/layers.eg" as ly
 use "../build/components.eg" as parts                           // the shell's components, composed by egx/shell/compose.eg (C2)
 
 fn sized(scene, w, h) {
@@ -162,7 +163,13 @@ fn draw(st0) {
   let items = sc.flatten(scene, {})
   let g = glide(st, items)
   st = g.st
-  rn.paint(scene, {}, g.items)
+  // SPEC §2.4: the scene is a layer with its own surface; while what it draws is the same (only the layers over it changed), its kept
+  // pixels are put back instead of drawing it again
+  let key = json([surface.width(), surface.height(), scene.background, g.items])
+  if not ly.reuse("scene", key) {
+    rn.paint(scene, {}, g.items)
+    ly.keep("scene", key)
+  }
   if st.build and st.sel != "" { outline(items, st.sel) }
   if st.build and st.drag != null { ghost(st.drag) }
   rs.draw_all(parts.over(items, view_of(st, surface.width(), surface.height())))   // the components' layers, over the scene

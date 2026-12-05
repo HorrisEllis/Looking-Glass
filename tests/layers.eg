@@ -1,0 +1,68 @@
+// tests/layers.eg — each layer its own surface (egx/core/layers.eg; SPEC §2.4), checked natively. Run from the repository's root, after
+// egx/shell/compose.eg has written build/. His, 2026-11-30: "each layer is a rendered." · 2026-12-05: "adding layers to the ui."
+// The chat with the pointer moving over it, 20 frames: the scene drawn once, then kept; only the layers over it drawn each frame.
+use "../egx/core/layers.eg" as ly
+use "../egx/core/scene.eg" as sc
+use "../egx/core/render.eg" as rn
+use "../egx/core/raster.eg" as rs
+use "../egx/core/fb.eg" as fb
+use "../egx/host/scenefile.eg" as sf
+use "../build/components.eg" as parts
+
+var passed = 0
+
+fn check_eq(name, got, want) {
+  if got != want { raise("FAILED {name}: got {repr(got)}, wanted {repr(want)}") }
+  passed += 1
+}
+
+let chat = sf.load("scenes/chat.eg")
+sc.set_ctx({ data: {}, vals: { status: "" }, hover: "", confirm: "", scroll: {} })
+let items = sc.flatten(chat.scene, {})
+let key = json([800, 600, chat.scene.background, items])
+
+/** one frame as the player draws it: the scene (kept or drawn), then the layers over it at pointer (x, y) */
+fn frame(cached, x, y) {
+  if not cached or not ly.reuse("scene", key) {
+    rn.paint(chat.scene, {}, items)
+    if cached { ly.keep("scene", key) }
+  }
+  rs.draw_all(parts.over(items, { w: 800, h: 600, px: x, py: y, sel: "", build: false, overlay: true }))
+  return fb.snapshot()
+}
+
+// L-01: a kept frame is the frame: the same pixels as drawing it again
+let fresh = frame(false, 727, 536)
+let first = frame(true, 727, 536)
+let again = frame(true, 727, 536)
+check_eq("L-01 drawn and kept: the same pixels as drawn fresh", first == fresh, true)
+check_eq("L-01 reused: the same pixels as drawn fresh", again == fresh, true)
+check_eq("L-01 the scene drawn once, reused once", [ly.stats().drawn, ly.stats().reused], [1, 1])
+
+// L-02: the pointer moves (only the layers over the scene change): the scene is reused every frame, and each frame is still what drawing it
+// all would give
+var same = true
+for i in 0..10 {
+  let a = frame(true, 600 + i * 10, 530)
+  let b = frame(false, 600 + i * 10, 530)
+  if a != b { same = false }
+}
+check_eq("L-02 ten pointer moves: each kept frame equals a fresh one", same, true)
+check_eq("L-02 the scene was not drawn again", ly.stats().drawn, 1)
+
+// L-03: the time it saves (printed, not checked: it depends on the machine)
+var t0 = now_ms()
+for i in 0..20 { frame(false, 600 + i, 530) }
+let full = now_ms() - t0
+t0 = now_ms()
+for i in 0..20 { frame(true, 600 + i, 530) }
+let kept = now_ms() - t0
+print("20 pointer frames at 800 x 600: drawn whole " + str(full) + " ms, scene kept " + str(kept) + " ms")
+
+// L-04: unloaded: freed, and the next frame draws it again
+ly.unload("scene")
+check_eq("L-04 unloaded: nothing kept", len(ly.stats().kept), 0)
+frame(true, 1, 1)
+check_eq("L-04 the next frame drew it again", ly.stats().drawn, 2)
+
+print("checks passed: " + str(passed))

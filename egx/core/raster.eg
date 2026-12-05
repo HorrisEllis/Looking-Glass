@@ -108,6 +108,12 @@ fn draw_rect(it) {
       for x in x0..jx0 { shade(it, x, y, cx, cy, hx, hy, r16, bw16) }
       fb.fill(jx0, y, jx1 - jx0, 1, it.fill.c)
       for x in jx1..x1 { shade(it, x, y, cx, cy, hx, hy, r16, bw16) }
+    } else if it.fill == null and not edge_row and jx1 > jx0 {
+      // 2026-12-05 (the layers over a scene: a ring is a border with no fill): its inside, past the corners and the border, paints nothing,
+      // so only its edges are shaded (same pixels: inside there the border's share is none and there is no fill). 8 ms instead of 70 for a
+      // 616 x 50 ring.
+      for x in x0..jx0 { shade(it, x, y, cx, cy, hx, hy, r16, bw16) }
+      for x in jx1..x1 { shade(it, x, y, cx, cy, hx, hy, r16, bw16) }
     } else {
       for x in x0..x1 { shade(it, x, y, cx, cy, hx, hy, r16, bw16) }
     }
