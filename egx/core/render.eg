@@ -9,8 +9,10 @@ use "./scene.eg" as sc
 
 /** the scene drawn into fb with the variable overrides laid over its own variables; returns the display items it drew.
  *  Anything wrong raises, naming the path. A background with alpha is refused: there is nothing behind the framebuffer to blend with. */
-fn render(scene, overrides) {
-  let items = sc.flatten(scene, overrides)                 // checks the scene first
+fn render(scene, overrides) = paint(scene, overrides, sc.flatten(scene, overrides))   // flatten checks the scene first
+
+/** the scene's background, then these items (the scene's own, or the same moved: motion.eg) into fb; returns the items. Call after flatten. */
+fn paint(scene, overrides, items) {
   let vars = sc.merged_vars(scene, overrides)
   let bg = col.parse(vr.eval(scene.background, vars, "scene.background"), "scene.background")
   if bg.a != 255 { raise("scene.background: alpha {bg.a} has nothing to blend with; a background is opaque") }

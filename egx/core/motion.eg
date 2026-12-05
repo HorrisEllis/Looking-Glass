@@ -1,0 +1,68 @@
+// egx/core/motion.eg — motion between one layout and the next (SPEC §2.6, "Motion is data"; "interruptible, so the UI never feels stuck
+// mid-transition"). When a layout changes (a drop, a file edited, an element reshaped or folded), each display item glides from the rect it
+// had to the rect it has now. A new change mid-glide starts from where things are, never from where they were. Native subset: yes.
+// James Brooks, 2026-12-05: "fluid. get it fluid nothing less." · "also the ability to edit it in realtime." · 2026-12-04 (F2's map): "each
+// element is a field. it can adapt to the page."
+
+/** each item's key: its id, its type and which of that id and type it is (a button's rect and its words share an id) */
+fn keys_of(items) {
+  var seen = {}
+  var ks = []
+  for it in items {
+    let base = it.id + "/" + it.type
+    var n = 0
+    if has(seen, base) { n = seen[base] }
+    seen[base] = n + 1
+    ks = push(ks, base + "/" + str(n))
+  }
+  return ks
+}
+
+/** where each item is: key → { x, y, w, h } */
+fn rects(items) {
+  var m = {}
+  let ks = keys_of(items)
+  for i, it in items { m[ks[i]] = { x: it.x, y: it.y, w: it.w, h: it.h } }
+  return m
+}
+
+/** whether any item that was in prev is somewhere else in items */
+fn differs(prev, items) {
+  let ks = keys_of(items)
+  for i, it in items {
+    if has(prev, ks[i]) {
+      let r = prev[ks[i]]
+      if r.x != it.x or r.y != it.y or r.w != it.w or r.h != it.h { return true }
+    }
+  }
+  return false
+}
+
+/** t (0 to 1000) eased out: quick at first, settling gently (a cubic) */
+fn ease(t) {
+  let c = max(0, min(1000, t))
+  let u = 1000 - c
+  return 1000 - idiv(u * u * u, 1000000)
+}
+
+fn mix(a, b, e) = a + idiv((b - a) * e, 1000)
+
+/** the items at t (0 to 1000) of the glide from prev: an item that was in prev is drawn between its old rect and its new one; one that
+ *  was not is drawn where it is */
+fn between(prev, items, t) {
+  let e = ease(t)
+  let ks = keys_of(items)
+  var out = []
+  for i, it in items {
+    if has(prev, ks[i]) and t < 1000 {
+      let r = prev[ks[i]]
+      var m = clone(it)
+      m.x = mix(r.x, it.x, e)
+      m.y = mix(r.y, it.y, e)
+      m.w = max(0, mix(r.w, it.w, e))
+      m.h = max(0, mix(r.h, it.h, e))
+      out = push(out, m)
+    } else { out = push(out, it) }
+  }
+  return out
+}

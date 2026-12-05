@@ -1,0 +1,60 @@
+// tests/motion.eg — motion between layouts (egx/core/motion.eg; SPEC §2.6), checked natively. Run from the repository's root.
+// James Brooks, 2026-12-05: "fluid. get it fluid nothing less." · "also the ability to edit it in realtime."
+// It writes build/motion-mid.bmp: the chat halfway through a glide, to be looked at.
+use "../egx/core/motion.eg" as mo
+use "../egx/core/scene.eg" as sc
+use "../egx/core/render.eg" as rn
+use "../egx/core/bmp.eg" as bmp
+use "../egx/host/scenefile.eg" as sf
+
+var passed = 0
+
+fn check_eq(name, got, want) {
+  if got != want { raise("FAILED {name}: got {repr(got)}, wanted {repr(want)}") }
+  passed += 1
+}
+
+// M-01: the curve: from 0 to 1000, quick first, never past the end
+check_eq("M-01 starts at 0", mo.ease(0), 0)
+check_eq("M-01 ends at 1000", mo.ease(1000), 1000)
+check_eq("M-01 past the end stays at the end", mo.ease(1400), 1000)
+check_eq("M-01 more than half done at half time (eased out)", mo.ease(500) > 500, true)
+
+// M-02: one item moved: drawn between, then where it is
+let a = [{ id: "b", type: "rect", x: 0, y: 0, w: 100, h: 20 }, { id: "b", type: "text", x: 4, y: 4, w: 90, h: 12 }]
+let b = [{ id: "b", type: "rect", x: 200, y: 40, w: 50, h: 20 }, { id: "b", type: "text", x: 204, y: 44, w: 40, h: 12 }]
+let from = mo.rects(a)
+check_eq("M-02 a rect and words of one id keep apart", len(keys(from)), 2)
+check_eq("M-02 it moved", mo.differs(from, b), true)
+check_eq("M-02 not moved: no glide", mo.differs(from, a), false)
+check_eq("M-02 at 0 it is where it was", mo.between(from, b, 0)[0].x, 0)
+let mid = mo.between(from, b, 500)[0]
+check_eq("M-02 halfway it is between (eased: past the middle)", mid.x > 100 and mid.x < 200, true)
+check_eq("M-02 its size glides too", mid.w < 100 and mid.w > 50, true)
+check_eq("M-02 at the end it is where it is", mo.between(from, b, 1000)[0].x, 200)
+check_eq("M-02 the words glide with it", mo.between(from, b, 500)[1].x > 100, true)
+let c = [{ id: "new", type: "rect", x: 7, y: 7, w: 7, h: 7 }]
+check_eq("M-02 a new item is drawn where it is", mo.between(from, c, 300)[0].x, 7)
+
+// M-03: interrupted: a new change mid-glide starts from where things are drawn
+let now = mo.rects(mo.between(from, b, 500))
+let back = mo.between(now, a, 0)
+check_eq("M-03 the next glide starts where the last one was", back[0].x, mid.x)
+
+// M-04: a real scene, its layout changed at the same size (the gap of the root widened, as a person editing the file would): the frame
+// at 0 is the old one, at 1000 the new one, between at 500
+let chat = sf.load("scenes/chat.eg")
+sc.set_ctx({ data: {}, vals: { status: "" }, hover: "", confirm: "", scroll: {} })
+let s1 = chat.scene
+let i1 = sc.flatten(s1, {})
+var s2 = clone(s1)
+s2.root.layout.pad = 40
+let i2 = sc.flatten(s2, {})
+let r1 = mo.rects(i1)
+check_eq("M-04 the edit moved things", mo.differs(r1, i2), true)
+check_eq("M-04 at 0: the old frame", mo.rects(mo.between(r1, i2, 0)), r1)
+check_eq("M-04 at 1000: the new frame", mo.rects(mo.between(r1, i2, 1000)), mo.rects(i2))
+rn.paint(s2, {}, mo.between(r1, i2, 500))
+write_bytes("build/motion-mid.bmp", bmp.encode())
+
+print("checks passed: " + str(passed))

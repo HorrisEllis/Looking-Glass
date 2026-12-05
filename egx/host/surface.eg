@@ -15,5 +15,8 @@ fn show() = surface_show(fb.to_bgrx(), fb.w(), fb.h())
 /** waits for what happens next: "paint" (show again), "resize" (render at width() × height(), then show), "close" */
 fn next() = surface_next()
 
+/** the tick's rate in milliseconds (10 to 10000): fast while something moves, slow when still (SPEC §2.6, the motion budget) */
+fn rate(ms) = surface_rate(ms)
+
 fn width() = surface_width()
 fn height() = surface_height()

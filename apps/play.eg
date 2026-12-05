@@ -34,6 +34,7 @@ use "../egx/host/builder.eg" as bd
 use "../egx/core/fb.eg" as fb
 use "../egx/core/text.eg" as tx
 use "../egx/core/raster.eg" as rs
+use "../egx/core/motion.eg" as mo
 use "../build/components.eg" as parts                           // the shell's components, composed by egx/shell/compose.eg (C2)
 
 fn sized(scene, w, h) {
@@ -151,16 +152,47 @@ fn live(st) {
   return with_tree(st, p.scene, p.boxes, "drop here: " + r.said)
 }
 
-fn draw(st) {
-  if surface.width() < 1 or surface.height() < 1 { return null }   // minimised: nothing to draw (found 2026-12-02: a 0 x 0 scene raised)
+fn draw(st0) {
+  var st = st0
+  if surface.width() < 1 or surface.height() < 1 { return st }   // minimised: nothing to draw (found 2026-12-02: a 0 x 0 scene raised)
   var view = st
   if st.build and st.drag != null and abs(st.drag.dx) + abs(st.drag.dy) >= 4 { view = live(st) }
   sc.set_ctx(ctx_of(view))
-  let items = rn.render(shown(view, surface.width(), surface.height()), {})
+  let scene = shown(view, surface.width(), surface.height())
+  let items = sc.flatten(scene, {})
+  let g = glide(st, items)
+  st = g.st
+  rn.paint(scene, {}, g.items)
   if st.build and st.sel != "" { outline(items, st.sel) }
   if st.build and st.drag != null { ghost(st.drag) }
   rs.draw_all(parts.over(items, view_of(st, surface.width(), surface.height())))   // the components' layers, over the scene
   surface.show()
+  return st
+}
+
+/** motion (SPEC §2.6; his, 2026-12-05: "fluid. get it fluid nothing less."): the items this frame draws. When the layout changed at the same
+ *  window size (a drop, the file edited, an element reshaped or folded), each item glides from where it was drawn to where it is now, over
+ *  st.motion ms; a change mid-glide starts from where things are. While it glides the tick is fast; when it settles, slow again. A resize
+ *  and a drag in progress are followed at once. Returns { st, items }. */
+fn glide(st0, items) {
+  var st = st0                                                 // no copy: the state is large and this runs each frame
+  let wh = str(surface.width()) + "x" + str(surface.height())
+  var out = items
+  if st.motion > 0 and st.drag == null and st.drawn != null and st.drawn_wh == wh and mo.differs(st.drawn, items) {
+    st.glide_from = st.drawn
+    st.glide_at = now_ms()
+    surface.rate(16)
+  }
+  if st.glide_from != null {
+    let t = idiv((now_ms() - st.glide_at) * 1000, st.motion)
+    if t >= 1000 {
+      st.glide_from = null
+      surface.rate(250)
+    } else { out = mo.between(st.glide_from, items, t) }
+  }
+  st.drawn = mo.rects(out)
+  st.drawn_wh = wh
+  return { st: st, items: out }
 }
 
 /** the selected element's edge, 2 px, over everything (each of a list's rows that it is) */
@@ -415,6 +447,7 @@ var pixel_font = false
 var sel0 = ""
 var field_map = false
 var overlay = false
+var motion = 180
 var px0 = -1
 var py0 = -1
 var ops = []
@@ -431,6 +464,9 @@ while i < len(a) {
     i = i + 1
   } else if a[i] == "--select" and i + 1 < len(a) {
     sel0 = a[i + 1]
+    i = i + 2
+  } else if a[i] == "--motion" and i + 1 < len(a) {
+    motion = num(a[i + 1])                                         // ms a layout change glides over; 0: none (SPEC §2.6, "can be turned fully off")
     i = i + 2
   } else if a[i] == "--overlay" {
     overlay = true
@@ -474,7 +510,8 @@ if not pixel_font {
 // pointing at what the pass made after region_end freed it (2026-12-02: the chat window died on a typed key, "a map key must be a string")
 let gate = region_begin()
 var st = { scene: first.scene, text: first.text, data: {}, vals: { status: "" }, hover: "", confirm: "", scroll: {}, ticks: 0, pending: [],
-  build: building, boxes: first.boxes, sel: sel0, path: path, drag: null, pick: -1, pick_sel: "", px: px0, py: py0, overlay: overlay }
+  build: building, boxes: first.boxes, sel: sel0, path: path, drag: null, pick: -1, pick_sel: "", px: px0, py: py0, overlay: overlay,
+  motion: motion, drawn: null, drawn_wh: "", glide_from: null, glide_at: 0, slow_at: 0 }
 st.vals[bd.INPUT] = ""
 st = read_all(st)
 if st.vals.status == "" { st.vals.status = "playing " + path }
@@ -536,6 +573,9 @@ while open {
   if what == "close" {
     open = false
   } else if what == "tick" {
+    if st.glide_from != null { redraw = true }                     // gliding: the next frame
+   if now_ms() - st.slow_at >= 240 {                                // what follows keeps its pace of four times a second, however fast the tick
+    st.slow_at = now_ms()
     st.ticks = st.ticks + 1
     let t = sf.read_text(path)
     if t != null and t != st.text {
@@ -593,6 +633,7 @@ while open {
         }
       }
     }
+   }
   } else if what == "move" and st.build and st.drag != null {
     st.px = ev.x
     st.py = ev.y
@@ -680,6 +721,6 @@ while open {
   }
   }
   }
-  if open and redraw { draw(st) }
+  if open and redraw { st = draw(st) }
   st = region_end(gate, st)
 }
