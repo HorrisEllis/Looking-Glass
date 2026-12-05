@@ -245,3 +245,11 @@ box l-080-2026-12-05-the-exe-alone : section id "egx.ledger.l-080" uuid "6a1d3b2
   creete the exe. installing it would help. or having the ability to open it in copilot. like imaging i ask copilot and it does what you
   did step by step. can the .eg also be the exe?"
 }
+
+box l-081-2026-12-05-the-event-ledger : section id "egx.ledger.l-081" uuid "7b2e4c3a-9d5f-4a1b-8e83-4f6c0d2a9b81" {
+  ## L-081 — 2026-12-05 — the player's event ledger, on CIE-EG
+  His run of the exe before this reached "window open" and then closed (his egx-play.log: started, scene read, face: Cinzel, opening the
+  window, window open). His words: "cie-eg is meant for all of this." The log is gone: the player keeps egx.ledger (egx/host/ledger.eg, on
+  CIE-EG's ledger on disk, carried inside Emerge's compiler since Nexus 0.60.708), one entry per start step, and whatever stops the window is
+  caught, written as a gap entry (P2, nothing fails silently) and held on screen for 60 seconds. tests/builtin.eg B-04.
+}

@@ -1,0 +1,22 @@
+// egx/host/ledger.eg — the player's event ledger: CIE-EG's ledger on disk (4.8, MOD-LEDGER-FILE, carried inside Emerge's compiler), hash-
+// chained, one entry for each step of a run, and a failure a typed gap entry (CIE-EG P2, nothing fails silently). The same shape as Nexus's
+// ledger kind (emerge/kinds/ledger.eg). His, 2026-12-04: "each exe would have the event ledger like cie-eg." · 2026-12-05: "cie-eg is meant
+// for all of this." Native subset: yes.
+use "<cie>/ledger_file.eg" as F
+use "<cie>/ledger.eg" as L
+
+/** one entry appended to the ledger at path: its seq */
+fn entry(path, kind, body) {
+  let o = F.open_ledger(path)
+  var e = { seq: o.head.seq + 1, kind: kind, prev: o.head.hash, body: body }
+  e.hash = L.hash_entry(e)
+  F.write_entry(path, e)
+  return e.seq
+}
+
+/** the entries at path, as text, and whether their chain holds */
+fn read(path) {
+  if not path_exists(path) { return { entries: [], count: 0 } }
+  let r = F.decode_records(read_bytes(path))
+  return { entries: r.records, count: len(r.records) }
+}

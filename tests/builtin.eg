@@ -15,6 +15,7 @@ fn check_eq(name, got, want) {
 }
 
 use "../egx/core/ttf.eg" as T
+use "../egx/host/ledger.eg" as led
 
 check_eq("B-01 the scene inside is scenes/seal.eg, byte for byte", builtin.SCENE, read_file("scenes/seal.eg"))
 let r = sf.parse(builtin.SCENE)
@@ -27,4 +28,18 @@ sc.set_ctx({ data: {}, vals: { open: 0 }, hover: "", confirm: "", scroll: {} })
 let items = rn.render(r.scene, {})
 check_eq("B-03 the first frame draws the seal", len(items) > 3, true)
 write_bytes("build/builtin.bmp", bmp.encode())
+// B-04: the run's event ledger (CIE-EG 4.8), and a failure caught and written as a gap entry (P2), as the player does
+let LP = "build/t-builtin.ledger"
+if path_exists(LP) { remove_path(LP) }
+led.entry(LP, "egx.step", { what: "started" })
+var caught = ""
+try { raise("the surface went") } else err { caught = str(err.message) }
+check_eq("B-04 a failure is caught with its message", caught, "the surface went")
+led.entry(LP, "gap", { what: "egx-play stopped", why: caught })
+let back = led.read(LP)
+check_eq("B-04 two entries, chained", back.count, 2)
+check_eq("B-04 the second is the gap, with why", find_text(back.entries[1], "the surface went") >= 0 and find_text(back.entries[1], "gap") >= 0, true)
+let h0 = slice(back.entries[0], find_text(back.entries[0], "\"hash\":\"") + 8, find_text(back.entries[0], "\"hash\":\"") + 72)
+check_eq("B-04 the gap is the second entry and links to the first's hash", find_text(back.entries[1], "\"prev\":\"" + h0 + "\"") >= 0 and find_text(back.entries[1], "\"seq\":1") >= 0, true)
+print(back.entries[1])
 print("checks passed: " + str(passed))

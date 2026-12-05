@@ -36,6 +36,7 @@ use "../egx/core/text.eg" as tx
 use "../egx/core/raster.eg" as rs
 use "../egx/core/motion.eg" as mo
 use "../egx/core/layers.eg" as ly
+use "../egx/host/ledger.eg" as led                               // the run's event ledger (CIE-EG 4.8; P2: a failure is a gap entry)
 use "../build/builtin.eg" as builtin                            // the demo and its face, inside the exe (compose writes it)
 use "../build/components.eg" as parts                           // the shell's components, composed by egx/shell/compose.eg (C2)
 
@@ -532,11 +533,13 @@ while i < len(a) {
 }
 /** said where it can be read: Windows closes a console when its program ends, so the reason stays on screen first. His, 2026-12-05: "it
     opens command prompt and then closes" */
-/** a step of the start, appended to egx-play.log in the folder it was started from: if the window never shows, the last line says how far
-    it got (a crash closes the console before anything can be read) */
-fn step(what) { append_file("egx-play.log", str(now_ms()) + " " + what + "\n") }
+/** the run's event ledger, egx.ledger in the folder it was started from (CIE-EG 4.8): each step of the start an entry, so if the window
+    never shows, the last entry says how far it got. His, 2026-12-05: "it opens command prompt and then closes" · "cie-eg is meant for all of
+    this." */
+let LEDGER = "egx.ledger"
+fn step(what) { led.entry(LEDGER, "egx.step", { what: what }) }
 fn hold(why) {
-  step("stopped: " + why)
+  led.entry(LEDGER, "gap", { what: "egx-play stopped", why: why })      // P2: nothing fails silently
   eprint("egx-play: " + why)
   eprint("(this window closes in 60 seconds)")
   sleep_ms(60000)
@@ -638,6 +641,7 @@ step("opening the window")
 surface.open(win_w, st.scene.size.h)
 step("window open")
 var open = true
+try {
 while open {
   let got = surface.next()
   var redraw = false
@@ -804,3 +808,10 @@ while open {
   if open and redraw { st = draw(st) }
   st = region_end(gate, st)
 }
+} else err {
+  // whatever stops the window is a gap entry and is said on screen, not a console that closes before it can be read (P2)
+  var where = ""
+  if has(err, "file") and err.file != null { where = " (" + str(err.file) + ":" + str(err.line) + ")" }
+  hold(str(err.message) + where)
+}
+step("closed")
