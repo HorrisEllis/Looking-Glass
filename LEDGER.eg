@@ -263,3 +263,10 @@ box l-082-2026-12-05-the-kept-layer : section id "egx.ledger.l-082" uuid "8c3f5d
   tests/layers.eg L-05: three frames, each ended at the gate, the surface drawn once and reused twice. The gap entry is CIE-EG's GapBody (type,
   message, pressure, from).
 }
+
+box l-083-2026-12-05-enforced-in-emerge : section id "egx.ledger.l-083" uuid "9d4a6e5c-1f7b-4c3d-8a05-6b8e2f4c1d83" {
+  ## L-083 — 2026-12-05 — enforced in Emerge
+  His words: "can you make sure that is implimented and enfourced in emerge in nexus?" Nexus 0.60.709: region_end copies out what every
+  module variable reaches and what values made before the mark were given in the pass, so a value kept anywhere is never freed under it
+  (the class of L-045 and L-082, closed in the language, not by each program). bin/egx.exe rebuilt with it.
+}
