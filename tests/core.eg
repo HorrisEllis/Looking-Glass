@@ -1,4 +1,4 @@
-// tests/core.eg — checks for egx/core. Status: WRITTEN, NOT RUN (no Emerge toolchain was available when it was written; see STATUS.md).
+// tests/core.eg — checks for egx/core. Status: WRITTEN, NOT RUN (no Emerge toolchain was available when it was written; see STATUS.eg).
 // It uses only `raise`: a failing check raises and names itself, a clean run ends without raising. `passed` counts the checks made.
 // The golden numbers come from tools/oracle/egx_oracle.py (a second implementation of the same integer math), not from this code.
 // Assumptions this file makes about Emerge, to be settled by the first real run: a module's top-level `let` is readable as

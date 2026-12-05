@@ -1,0 +1,159 @@
+// ADDENDUM-2026-12-05.eg: converted from Markdown by emerge/kinds/convert/markdown.eg (AD7): each heading a section box, its text verbatim.
+// Edit this file; there is no .md.
+
+box emergentgraphics-formerly-looking-glass : section id "egx.addendum-2026-12-05.emergentgraphics-formerly-looking-glass" uuid "8bcb74d5-ea77-460f-81df-2c5208e3dac0" {
+  # EmergentGraphics (formerly Looking Glass) — ADDENDUM 2026-12-05
+
+  The earlier addenda are kept as written. This records what James Brooks said on 2026-12-05 and what it changed. The decisions are his; the
+  readings are the coder's, said where they are.
+
+}
+
+box his-words-verbatim-in-order : section id "egx.addendum-2026-12-05.his-words-verbatim-in-order" uuid "d1250ba7-e450-4823-8a1f-e91178f569b1" {
+  ## His words (verbatim, in order)
+
+  - "okay lets continue looking glass. enterprise grade code. looks axioms in docs."
+  - Asked whether F1 (scenes renamed fields) or 11e came next: "eg files are adaptive so we can use scene as a kind right? eg files are fields."
+  - "continue"
+
+}
+
+box what-it-changes : section id "egx.addendum-2026-12-05.what-it-changes" uuid "2c5d560c-1fa1-4804-8fea-b9604f900a8f" {
+  ## What it changes
+
+  1. **F1 is no longer a rename.** Every .eg file is already a field: his "box = field" (Nexus `emerge/emerge/spec/emerge.adaptive.spec`,
+     ADDENDUM 2026-12-04). A UI file is a field of kind **scene**, and his files already say so (`box chat : scene …`). `scenes/` keeps its
+     name and "scene" stays the word. ADDENDUM-2026-12-04 decision 1 still holds: structure, not shape. It is carried by F2, inside the field.
+  2. **F1 is now "scene is a kind" (built, Nexus 0.60.703).** This is AD3's scene part in Emerge's map ("scene (opened by EmergentGraphics)").
+     - `emerge/kinds/scene.eg` hands a scene file to EGX's player (`build/egx.exe`, the path his launchers use).
+     - What was asked of the player is passed through, so `--build` opens the builder.
+     - A scene inside another box is refused and named; EGX plays a file that holds one scene box (`egx/host/scenefile.eg`, unchanged).
+     - Emerge draws nothing. EGX owns drawing (§5.9) and is reached through its player's command line (§5.10).
+  3. **The clash over the word "fields" is gone.** It came from calling a UI file a field. Nothing is renamed in box.eg, scenefile.eg or the
+     builder.
+
+}
+
+box next-the-coder-s-order-his-to-change : section id "egx.addendum-2026-12-05.next-the-coder-s-order-his-to-change" uuid "298c188a-a603-4522-804a-4809b41123c9" {
+  ## Next (the coder's order, his to change)
+
+  - **F2:** the edges as variables, with hard and soft constraints, solved by WARP 2's field (Nexus `emerge/emerge/field/`). Its exit test is
+    unchanged (ADDENDUM-2026-12-04).
+  - **11e:** each value edited by its kind.
+  - **F3:** the editor opens every kind through the registry. It now has the registry to stand on (Nexus `emerge/kinds/`, with scene in it).
+
+}
+
+box later-the-same-day-the-builder-first-his : section id "egx.addendum-2026-12-05.later-the-same-day-the-builder-first-his" uuid "ff872a7f-d756-46bc-879d-fb572a154063" {
+  ## Later the same day: the builder first (his)
+
+  His words, verbatim: "this is making emerge applications and the ui layer of emerge applications. like i want cos i want the ui to be
+  completely fluid. like each layer is a rendered." · "need to get the ui builder built"
+
+  - **The builder comes first** (§8.8: newer than the order above). 11e is built (L-060), and two older bugs were found and fixed (L-061).
+    The builder's order from here: 11c (palette and presets), 11d (navigation between scenes), 11f (tree, undo), then 11g (its own program).
+  - **"completely fluid"**, the coder's reading: F2. The edges become constraints solved by the field, so nothing is a fixed size. The
+    builder's own panel is a scene, so it becomes fluid with everything else.
+  - **"each layer is a rendered"**, the coder's reading, his to confirm: Phase 3, layers as a runtime operation. Each layer is drawn into
+    its own surface and the layers are composited by depth, as in his L-038: "i want looking glass to use primitives and gates for each layer
+    just like emerge does".
+
+}
+
+box later-still-real-time-drag-and-drop-each : section id "egx.addendum-2026-12-05.later-still-real-time-drag-and-drop-each" uuid "bc8040bd-b559-46d4-8a5c-e68bca1857d6" {
+  ## Later still: real time, drag and drop, each element a field (his)
+
+  His words, verbatim: "holy shit that looks bad and its supposed to be in real time. drag and drop. each element is a field. it can adapt
+  to the page."
+
+  - **Each element a field that adapts to the page:** F2's first slice is built (L-062). Sizes are preferred, never fixed. Elements shrink
+    to their smallest usable size, then the lightest folds, with its cause named. Nothing overlaps at any page size. The soft constraints
+    between groups (alignment, signal order) are next.
+  - **Real time:** a drag now redraws the page live as the drop would leave it (L-063).
+  - **Looks bad:** agreed (L-064). The coder's proposal, his call: the panel stops being code and becomes a scene file
+    (`scenes/builder.eg`), designed in the builder itself and fluid like any other field. It would have left-aligned labels with values on
+    the right, a readable size, its sections (element, layout, colour) folding, and the editors placed next to the selected element on the
+    canvas, not in a form. This is Phase 11's own exit test ("use the editor to change an element of the editor itself").
+
+}
+
+box the-editor-fluid-agnostic-and-readable-b : section id "egx.addendum-2026-12-05.the-editor-fluid-agnostic-and-readable-b" uuid "f0ef88c1-fdf5-46fe-821d-a259573eeab3" {
+  ## The editor fluid, agnostic, and readable by a small model (his; mapped here, built in the order below)
+
+  His words, verbatim: "yes make it fluid.  like i want canvas to be an editing surface. like i want the editor dynamic also. this will be
+  agnostic. like the chat for nexus. this should adapt, like rearranges or changes shape. like i want a 3b model being able to navigate the
+  ui. like the layers of clearglass. and tv ui." · "im saying it needs to be easy to edit without losing the leverage. like not manually typing
+  it all in. this is the other half of emerge. as small and broken down as possibel"
+
+  Where each already lives (read before building, §8.6):
+  - **A 3B model navigating the UI** → Clear Glass's *interaction field* (his name, `clear-glass/src/page/field.js`, atlas "The interaction
+    field"). It numbers every interactive element with its centre (x, y) and z (0 = on top and clickable, more = covered, -1 = off-screen) and
+    gives a text map a small model reads: `#3 button "Apply now" (412,580) 120×32 z0`. The co-pilot then acts by number. EGX has no DOM: its
+    drawn items already carry id, box, `on` and `input`, so the same map is made from them, the same format, natively.
+  - **Rearranges or changes shape** → F2. A row that cannot hold its elements at their smallest becomes a column before anything folds.
+    This needs the parent to give the reshaped row its new height: a second pass of the layout, so it is its own slice.
+  - **The canvas an editing surface; the editor dynamic and agnostic** → Phase 11's own exit test ("use the editor to change an element of
+    the editor itself"). The panel becomes a scene file, a field like any other, fluid by F2 and editable in the builder. Its editors sit on
+    the canvas beside the selected element. It opens any scene (the chat, COS, any app's) because it reads only the scene's boxes and rules.
+
+  Phases, each one small module, in this order (the coder's, his to change):
+  - **IF1, the interaction field** (`egx/host/interaction.eg`): targets numbered from the drawn items, their z, the text map, and the
+    texts on screen. `egx.exe <scene> --field` prints it; `--press <n>` and `--type "<n> <text>"` act by number, the way a click and the
+    keys do, with build mode included. So a small model can read and edit any EGX UI by number, typing nothing but values.
+  - **F2b, change shape:** a row becomes a column when its elements do not fit at their smallest and the column does; recorded like a fold.
+  - **11k, the builder's panel as a scene file** (`scenes/builder.eg`): its rows are a list over the selected element's values, each row
+    showing the editor for its kind (11e). Needs a row-bound colour (a swatch's fill from the row's value).
+  - **11l, editors on the canvas:** the selected element's handles and its editors drawn beside it, on the canvas layer.
+
+}
+
+box the-shell-and-its-disposable-components : section id "egx.addendum-2026-12-05.the-shell-and-its-disposable-components" uuid "8160aad7-c128-438b-8799-761d6803c837" {
+  ## The shell and its disposable components; the Nexus Nerve (his)
+
+  His words, verbatim: "its a layer of the ui right? and remember to stay as decomposed as possible" · "okay now nexus nerve. these are
+  disposable components for emerge. like i dont want any of these hard coded. like emergentgraphics is a shell and the rest are drag and
+  drop, can be removed or added."
+
+  Where each already lives:
+  - **Disposable components on a shell** → Emerge's kinds (emerge.adaptive.spec AD14). His words there: "just the core is the foundation…
+    like kinds in emerge can be added or removed. schemas and templates for adding new ones." One file each, found by listing a folder and
+    checked against a schema; deleting one breaks nothing. Native Emerge cannot load code while it runs (no function values), so the shell
+    is composed when it is built, as kinds are (AD9: rebuilt where a file changed).
+  - **The Nexus Nerve** → `docs/nexus-nerve.spec` (his): "the Attention layer". The attention centre follows the pointer; within radius R
+    everything is awake, and outside it is shadow space, drawn dimmed. R is a setting. It met the interaction field in Clear Glass on
+    2026-10-10 (FN2).
+
+  Built in this order:
+  - **C1, the components and their schema** (`egx/components/`): each component is one box file of kind component. It declares its
+    layer (depth), the hooks it answers (`over`: items drawn over the scene, a layer that takes no clicks; `text`: lines a model reads;
+    `target`: a target by number), what it does, and its own settings. Its code is a code box. `schema.eg` is what every component
+    declares. A file that breaks the schema is skipped and said.
+  - **C2, the shell composes them** (`egx/shell/compose.eg`): it lists the folder and writes `build/components.eg`, the one module the shell
+    uses. In it each hook calls every component that declares it, in layer order. With no components the hooks answer nothing, and the
+    shell still runs.
+  - **C3, the interaction field becomes a component** (`egx/components/interaction.eg`, was `egx/host/interaction.eg`). Its `over` layer
+    draws the numbers and outlines when asked (`--overlay`).
+  - **C4, the Nexus Nerve, a component** (`egx/components/nerve.eg`): attention at the pointer. It rings the awake targets, nearest first,
+    and dims the shadow space when its setting says so. Its text says what is awake and how far away.
+  - **Next:** the selection outline and the drag ghost move out of `play.eg` into an editor component, and `play.eg` is split as they leave.
+
+}
+
+box fluid-nothing-less-his-later-the-same-da : section id "egx.addendum-2026-12-05.fluid-nothing-less-his-later-the-same-da" uuid "f8dd74fb-94b2-4fd5-8833-baa5cc3ef85c" {
+  ## Fluid, nothing less (his, later the same day): what was built
+  His: "fluid. get it fluid nothing less. adding layers to the ui. also the ability to edit it in realtime. remember none of is this is close
+  boxes. like we need hooks to connect things. open ended. etc" · "this is also meant to help slms build immensely powerful and beautul ui.
+  but also for humans alos."
+
+  | His words | Built | Where | Ledger |
+  |---|---|---|---|
+  | "hooks to connect things. open ended" | C5: hooks are data files; input (chain) and events (virtual input) | egx/hooks/, egx/shell/compose.eg, apps/play.eg | L-068 |
+  | "fluid. get it fluid nothing less" | F2b: a layout changes shape before anything folds | egx/core/scene.eg | L-069 |
+  | "edit it in realtime" | motion between layouts, interruptible; fast tick only while moving | egx/core/motion.eg; Nexus 0.60.704 surface_rate | L-070 |
+  | "adding layers to the ui" | each layer keeps its own surface; hollow rings drawn by their edges | egx/core/layers.eg, egx/core/raster.eg | L-071 |
+  | "layers are also for agents to connect with. like virtual inputs" | IF2, the agent door, a component | egx/components/agent.eg | L-072 |
+
+  Tests (native, Linux): core 93, builder 33, interaction 13, components 33, fluid 523/0, motion 17, layers 7, agent 16; goldens byte-equal;
+  egx.exe compiles for Windows. Not run in a window yet.
+
+}

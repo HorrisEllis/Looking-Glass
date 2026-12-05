@@ -780,7 +780,7 @@ fn make_group_item(el, x, y, w, h) {
 }
 
 /** place the children of a laid-out element: fixed sizes first, then auto (LG2b), then the free space shared by weight, the last grower taking the
- *  remainder so the sizes add up exactly. Children larger than the box overflow it; nothing clips yet (STATUS.md, "Not done"). */
+ *  remainder so the sizes add up exactly. Children larger than the box overflow it; nothing clips yet (STATUS.eg, "Not done"). */
 fn lay_children(el, x, y, w, h, vars, path) {
   let lay = el.layout
   var spacing = 0

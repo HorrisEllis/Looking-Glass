@@ -1,0 +1,311 @@
+// ADDENDUM-2026-12-02.eg: converted from Markdown by emerge/kinds/convert/markdown.eg (AD7): each heading a section box, its text verbatim.
+// Edit this file; there is no .md.
+
+box looking-glass-addendum-2026-12-02 : section id "egx.addendum-2026-12-02.looking-glass-addendum-2026-12-02" uuid "30b73d98-6b22-4ef5-803a-27a79e8a45a7" {
+  # Looking Glass — ADDENDUM 2026-12-02
+
+  egx.spec, PHASEMAP.eg, PHASEMAP-EMERGE.eg and the earlier addenda are kept as written. This records what James Brooks said on 2026-12-02.
+  The decisions are his; the readings are the coder's, said where they are.
+
+}
+
+box his-words : section id "egx.addendum-2026-12-02.his-words" uuid "a7605d26-80a3-4203-8a8d-9c6723228370" {
+  ## His words
+
+  - "looking glass is meant to build any ui. just like emerge. like primive by primitive. so small llms can built powerful uis. i need it for
+    eravos at some point also. shouldn't be any rust. it should all be emerge."
+  - "like t needs to build all the graphic elements using emerge. like extremely powerful and adaptive ui. like it needs to replace electron,
+    hook into the cie-eg. autofill, like small llms should be able to build using it. and i want to be able to design and build the ui. layer by
+    layer. this is needed in eravos also. and other phases of nexus. look at the spec."
+  - On the name, asked (Liquid Glass is Apple's; Looking Glass is crowded; Emerge alone blurs language and UI): "emergence? emergent? emergent ui
+    works but id rather keep it similar." Read: the name stays Looking Glass.
+  - "okay im saying emerge' autofill. like this is supposed to be a framework for designing, editing, and building uis with emerge. like
+    completely new way to create ui. like no just a html wrapper but something that bridges with the project. like it is meant to bridge into
+    nexus."
+  - **The architecture, his:**
+    - "looking glass: emerge applications"
+    - "cos the operating system backend."
+    - "emerge the entire language."
+    - "then each layer of architecture would be architecturally consistent from the bottom up. and would be ai assisted."
+
+}
+
+box what-it-means-the-coder-s-reading-to-con : section id "egx.addendum-2026-12-02.what-it-means-the-coder-s-reading-to-con" uuid "a6ae3424-8421-4b19-8c04-e4aab89ffbb3" {
+  ## What it means (the coder's reading, to confirm)
+
+  | Layer | What it is | Where |
+  |---|---|---|
+  | Looking Glass | Emerge applications: designing, editing and building UIs in Emerge, layer by layer (SPEC §2.2), every element a schema'd Emerge primitive behind a gate | this project |
+  | COS | The operating system backend: compartments, supervision, resources, the drawbridge each application reaches the system through | Nexus `cos/` |
+  | Emerge | The whole language: compiler, runtime (`emerge.exe`), CIE-EG (component registry, interaction contract, event gate with its ledger) | Nexus `emerge/` |
+
+  - **Bridged into Nexus, not an HTML wrapper:** a Looking Glass application is a set of CIE-EG components; its layers talk through Emerge's
+    interaction contract and gate (SPEC §2.3, D8 "Emerge's own"); its actions ("element + target + action") reach COS and the other systems
+    through their drawbridges.
+  - **"Emerge's autofill":** nothing in Emerge carries that name. The reading: Emerge fills what it can deterministically (its `say` turns words
+    into code, `synth` turns derive blocks into code, templates leave only holes), so for a UI, an element's schema is filled by Emerge first and
+    a small model fills only the holes; the gates refuse what is wrong. AI-assisted, never AI-dependent (ADDENDUM 2026-11-30).
+  - **Architecturally consistent bottom up:** the same primitives and gates in every layer: Emerge's in the language, CIE-EG's in the
+    components, COS's compartments for the running application, Looking Glass's element schemas and layers for the UI; WARP 2's field over the
+    gates (CFR-CIE-EG, open question 3 of 2026-11-30: his "also cfr-cie-eg" of 2026-12-02 reads as yes).
+
+}
+
+box next-the-order-the-coder-proposes-his-to : section id "egx.addendum-2026-12-02.next-the-order-the-coder-proposes-his-to" uuid "38fd839e-4055-4916-8c74-ff49a2bc803f" {
+  ## Next (the order the coder proposes; his to change)
+
+  1. D2: scenes as data files with their own Emerge parser, so a UI changes without a rebuild (LG1's exit test).
+  2. LG2: text and button as Emerge elements, each a CIE-EG component with its schema.
+  3. The editor early (D5: after LG2, not LG11), so he designs and builds layer by layer.
+  4. Layers and the compositor (LG3).
+
+}
+
+box later-the-same-day-the-name-the-minimal : section id "egx.addendum-2026-12-02.later-the-same-day-the-name-the-minimal" uuid "a7977856-b21a-498d-81a7-91e1ae54149b" {
+  ## Later the same day: the name, the minimal core, two pins (his)
+
+  His words, 2026-12-02:
+  - "i want to get this built as modular. i need it to replace electon. make sure to update the spec."
+  - "i thought emergentgraphics is better semantically. than looking glass."
+  - "I want the core built with just whats needed for nexus. all emerge first. save the bells and whistles for additions, mods, or what ever.
+    like i want the minimal working prototype asap. like enough to replace electron hopefully."
+  - "i was thinking about having each kind maybe a bundle of the contents ... i want looking glass to be an empty shell. then each kind is
+    isolated in their own folder. able to be created from a schema and drag dropped in the kinds folder. should probably use genesis spec, minus
+    whats not applicable ... like kind are bundles of nodes? no hardcoded kinds unless they earn there place."
+  - On media, events and fallbacks: "drag and drop any type of media file ... it can import as a ui element and link to a component, layer,
+    graphic ... each can have a event listener to run a script if it fails to load a file or the event doesn't fire, like run a script, open
+    popup or toast, load a backup image or alternate file or url maybe for like a cdn server, easy resizing, real time ui editing. can have any
+    layer agnostic." · "i need looking glass, to compile the exe for the emergentgraphics ... all backend first."
+
+}
+
+box the-name-emergentgraphics-his : section id "egx.addendum-2026-12-02.the-name-emergentgraphics-his" uuid "f67f2034-f19f-486d-845b-47c88fa35f05" {
+  ### The name: EmergentGraphics (his)
+
+  The project is **EmergentGraphics** (his: "better semantically"). "Looking Glass" stays in the files written before today, kept (§0.3); the
+  folder and repository keep their names until he says to rename them.
+
+}
+
+box architecture-his-direction-genesis-s-axi : section id "egx.addendum-2026-12-02.architecture-his-direction-genesis-s-axi" uuid "410b284f-2b88-4968-8993-1df25050c3c2" {
+  ### Architecture (his direction; genesis's axioms, applied to the UI)
+
+  - **An empty shell.** Built in: only what cannot be decomposed: the surface (window, pixels, input), the raster primitives (fill a shape, blit
+    pixels, draw a glyph), regions (memory per gate pass), the kind registry, the scene loader, and the gates. Nothing else is hardcoded.
+  - **A kind is a bundle of nodes in its own folder** (`kinds/<kind-id>/`): its schema node (props, states, events, slots: its contract), its
+    behavior (pure Emerge: props in, display items out; genesis BEHAVIOR_IS_THE_COMPONENT), its assets and its tests. Created from a schema (a
+    genesis-derived kind template, minus what does not apply); dropped into `kinds/`, it is registered at run time (ACTIVATED_WHEN_RELEVANT). An
+    element is a kind plus its values (DATA_IS_GATED_LIKE_CODE: refused at the gate when the contract does not accept them).
+  - **Each element can be a compartment, each layer gated** (his, earlier the same day): an element is a CIE-EG component; a layer's passes run
+    through its gate; each pass is a memory region.
+  - **Fallbacks are WARP 2 expectations:** "this file loads within n" is declared before; a broken one is a gap that routes to its fallback
+    (a script, a popup or toast, a backup file, another URL). Not a special feature.
+  - **Media import is a kind too:** an importer per format is itself a kind, nothing special-cased.
+  - **EmergentGraphics compiles the application** (scene + kinds) into one `.exe` through emerge.exe.
+
+}
+
+box the-minimal-working-prototype-his-enough : section id "egx.addendum-2026-12-02.the-minimal-working-prototype-his-enough" uuid "44885816-8b2c-4d20-8edd-cdeb31a84ed6" {
+  ### The minimal working prototype (his: "enough to replace electron"), backend first, in order
+
+  | Phase | What | Exit test |
+  |---|---|---|
+  | EG-M0 | Regions in native Emerge (memory per gate pass) | the live window stays flat over minutes (it grew 0.65 MB/s). **Passed 2026-12-02** (LEDGER L-044, L-045): heap mark unchanged over 3 min and 180 redraws |
+  | EG-M1 | Input on the surface: mouse move/down/up, key down/up, through `surface_next` | a click and a key reach the program as events |
+  | EG-M2 | The kind bundle and registry: the schema node, the behavior, loaded from `kinds/` at run time | a kind dropped into `kinds/` is drawn without a rebuild |
+  | EG-M3 | rect, text (a bitmap font first, D4) and image (BMP and PNG decoders in Emerge) move out of the core into kinds; hit testing | a scene of the three kinds, built from files |
+  | EG-M4 | Interaction: element + target + action through the gate; button and input-field kinds | a button click changes a variable; a field takes typed text |
+  | EG-M5 | The bridge into Nexus: an application reads and writes COS's node files (native Emerge has no sockets yet; HTTP comes when CIE10's door does) | a COS screen (systems, start/stop) drawn from COS's own state |
+  | EG-M6 | One `.exe` per application: scene + kinds compiled by emerge.exe | `cos-ui.exe` opens a working COS screen with no Electron |
+  | EG-M7 | The live editor as a kind on the meta layer (D5, early) | an element moved in the editor moves in the running app |
+
+  Said plainly: replacing Electron for COS's window is EG-M6. Replacing it for Clear Glass is a different order of work: Clear Glass is a web
+  browser, and drawing arbitrary web pages is what the second pin below is about.
+
+}
+
+box pinned-his-not-in-the-minimal-core : section id "egx.addendum-2026-12-02.pinned-his-not-in-the-minimal-core" uuid "9e7e8d8d-9e13-4c26-84b3-161f949a0447" {
+  ### Pinned (his), not in the minimal core
+
+  1. **His own file formats and their encoder** (his: "i also want to invent the file extensions. i thought about competing with ffmpeg. i feel
+     the only way to is to build files from the ground up instead and make a ffmpeg style file type encoder instead. that way they optimize each
+     other. put a pin in that."): image, audio and video formats designed with their encoder from the ground up in Emerge, the format and the
+     encoder shaped for each other. Open, not phased.
+  2. **Reinventing video and web rendering** (his, on the coder's advice to use the OS's decoders and an HTML embed: "yes but think about
+     reinventing it. we could make clearglass use it as something completely new. pin in it. my ambition is mount everest."): Clear Glass on
+     EmergentGraphics as something new rather than a Chromium wrapper. The coder's note, kept beside it: for the minimal core, the OS's own decoders
+     (D1, already allowed) and an embed kind are the route; the pin is where the reinvention lives. Open, not phased.
+
+}
+
+box later-still-2026-12-02-performance-windo : section id "egx.addendum-2026-12-02.later-still-2026-12-02-performance-windo" uuid "2e95590f-bb16-472f-891c-ac91a28be475" {
+  ## Later still, 2026-12-02: performance, window modes, content apart from the UI, the name (his)
+
+  His words: "need to make sure we optimize this as much as possible. like all static aspects cache, also. what about seperating the content with
+  the ui. also it wont lg1.exe rigjt? like thats just a test file name? likle can you rename the project before we get to far? like this will be
+  immensely detailed. borderless windowed, fullscreen windowed, full screen like completely full screen. graphics acceloration and cpu, gpu
+  offloading, parralelizing to make sure we effectively utilize each core of the processor, and threads."
+
+  Where each already lives, and what is new (the coder's mapping, his to correct):
+
+  | His ask | Already in the spec | New |
+  |---|---|---|
+  | Graphics acceleration, GPU offloading | SPEC §4 (GPU vector drawing, a texture per layer, compositor); LG-G (Direct3D 11 through COM, checked against the software reference) | — |
+  | Threads, every core used | SPEC §4 ("threads per layer"), Open Question 1; E5 (native threads and locks in Emerge); LG6 (per-layer threads, measured) | Rendering a frame split across cores (tiles or rows per thread), not only a thread per layer. Each thread gets its own region, so memory per gate stays per thread. Needs E5. |
+  | All static aspects cached | SPEC §4: an idle layer keeps its texture ("the texture is a throwaway cache"); dirty regions in LG6 | A static element, layer or kind's output is drawn once and reused until its data changes, keyed by the hash of its data (the same hash the golden frames use). Parsed scenes, decoded images and glyphs are cached the same way. It belongs in the core (EG-M2/M3), not later: the regions free per pass, so whatever must outlive a pass is either handed on or cached, by design. |
+  | Content apart from the UI | SPEC §2.2 layer 4 ("app content") is a layer of its own | The content is data in its own node files (text, records, media); the UI's scene binds to it by name (scene.eg's `vars` and `maps` already bind values). The same UI shows other content without a change, and the content is edited without touching the UI. Each side gets its own gate. |
+  | Borderless windowed, fullscreen windowed, exclusive full screen | SPEC §2 ("borderless, dynamically scaling windows") | Three window modes on the surface: borderless windowed (today), fullscreen windowed (borderless and covering the monitor), exclusive full screen (the display owned by the app; through DXGI once LG-G exists). |
+  | lg1.exe | — | lg1 is the test of phase LG1, not an application. Applications get their own names (EG-M6: `cos-ui.exe` first). |
+
+  Order, kept minimal: the window modes and caching go into the core track (the modes beside EG-M1 input on the surface; caching with EG-M2/M3).
+  Content apart from the UI goes with EG-M5, the bridge into Nexus, since COS's state is content. Cores, threads and the GPU stay where the
+  phasemap has them (E5 → LG6, LG-G), after the minimal prototype replaces Electron. They are not dropped.
+
+}
+
+box the-rename-done-his-2026-12-02 : section id "egx.addendum-2026-12-02.the-rename-done-his-2026-12-02" uuid "7cf2ebcd-75c1-494e-87e7-56a372e739e3" {
+  ### The rename, done (his, 2026-12-02)
+
+  His words: "can you rename the project before we get to far?" · on the short prefix, asked because "EG" is Emerge's own file extension: ".ui? or
+  egx could work i guess." · then ".emerge?"
+  - **Prefix: EGX.** `lg/` is now `egx/` (history kept by git mv); a scene's format key is `egx: 1` (was `lg: 1`); the oracle is
+    `tools/oracle/egx_oracle.py`. The minimal-prototype phases are EGX-M0..EGX-M7 (EG-M0..M7 above, the same phases). The phase names already
+    written (LG0, LG1, …) and `apps/lg1.eg`, the test of phase LG1, keep their names: they are history.
+  - **`.ui` not taken:** it is Qt Designer's file extension already.
+  - **`.emerge`, open (his to decide):** no live file in Nexus uses it (only the archived old Emerge IDE). The coder's note: Emerge is "the entire
+    language" (his architecture), so `.emerge` names the language, not the UI; `.egx` would match the prefix. Scenes stay `.scene` until he picks.
+  - Checked after the rename with the installed emerge.exe: `tests/core.eg` 93/93; both golden frames byte-identical (rect `171373db…`, panel
+    `4f697f91…`); `build/lg1.exe` opens on `scenes/panel.scene`.
+  - The folder becomes `D:\Projects\1-Active\EmergentGraphics`. The GitHub repository is renamed by him in its Settings (no GitHub CLI on this
+    machine); GitHub forwards the old address, and the remote is pointed at the new name once he has.
+  - Not yet renamed: the window's title, "Looking Glass", is set in Nexus's `rt_win.eg` (the surface door); it moves when the title comes from the
+    application (EGX-M6) rather than from Emerge.
+
+}
+
+box extensions-installers-and-egx-inside-cos : section id "egx.addendum-2026-12-02.extensions-installers-and-egx-inside-cos" uuid "d6a91722-faec-449a-899a-fee2107e1e0b" {
+  ### Extensions, installers, and EGX inside COS (his, 2026-12-02)
+
+  His words: "yes scenes are .scenes. i like the extensions to be as simple as possible. .egx or wait .egui.." · "also need to be able to build
+  installers for the applications to install. this will eventually hook into cos as a compartment that can build the uis for compartments. like
+  that way we can use if for the operating system later on. like emerge to code. emergent graphics to build applications"
+
+  - **Scenes:** read as the existing `.scene` (singular, as the files already are). His "scenes are .scenes" could also mean a plural
+    extension; `.scene` is kept until he says otherwise.
+  - **The application/UI file:** `.egx` or `.egui`, his to pick. The coder's note: `egui` is already the name of a well-known Rust UI library, so
+    `.egui` would read as that to anyone who knows it. `.egx` matches the prefix.
+  - **The layers, his:** Emerge to code; EmergentGraphics to build applications; COS to run them (and later, the operating system's own UI).
+
+  Mapped to Nexus (the coder's mapping, his to correct):
+  - **Installers today:** COS's own installer is built by electron-builder (`package.json`; `docs/2026-10-15-cos-app-phasemap.spec`: "portable
+    and installer"). Replacing Electron includes replacing that.
+  - **COS compartments:** COS already has archetypes (`cos/archetype/registry.js`: compiler, exe-runner, windows-sandbox, …) and blueprints
+    (`cos/blueprint/registry.js`). "A compartment that can build the uis for compartments" reads as an EmergentGraphics archetype in that
+    registry. Each compartment's UI is a scene and kinds that EGX builds into that compartment's application. Whether that is a new archetype or a
+    use of `compiler` is his call, made when the phase is mapped.
+
+  | Phase | What | Depends on | Exit test |
+  |---|---|---|---|
+  | EGX-M8 | Installers in Emerge: an installer `.exe` that carries the application and its files, installs per user (no admin) into `%LOCALAPPDATA%\Programs\<app>`, adds a Start menu entry and an uninstall entry, and uninstalls cleanly. No electron-builder, no NSIS. | EGX-M6 | `cos-ui-setup.exe` installs, starts and uninstalls `cos-ui.exe` on a clean user account |
+  | EGX-M9 | EmergentGraphics as a COS compartment that builds the UIs of compartments: a compartment's scene and kinds in, its application (and installer) out, through COS's drawbridge | EGX-M8, EGX-M5 | COS builds a compartment's UI from its scene, and the result runs held by COS |
+
+  Later, not phased: the operating system's own UI built the same way (his: "use if for the operating system later on").
+
+}
+
+box transitions-decided-by-the-gates-his-202 : section id "egx.addendum-2026-12-02.transitions-decided-by-the-gates-his-202" uuid "267bd964-793e-43ca-85ad-8705166c8014" {
+  ### Transitions decided by the gates (his, 2026-12-02)
+
+  His words: "then we could have dynamic transitions in the ui in the relationship, or the gates could decide what happens between layers or
+  adaptive behavior. could be a loading screen, animation,autosave, snapshot, run a script, it could be anything. that way this also clicks into
+  the pipeline." · "okay i need a demonstation. nothing exists until proven. like need the electron replacement."
+
+  - What happens between two layers (or two boxes, emerge.adaptive.spec) is the gate's call: a loading screen, an animation, an autosave, a
+    snapshot, a script, anything. A transition is a kind like any other, so it is registered, not hardcoded. The gate is the same gate a
+    pipeline step passes, which is how it "clicks into the pipeline": a UI layer's pass and a build step's pass are both gated passes.
+  - Placed in the order after the demonstration (his: "nothing exists until proven"): the demo is EGX-M6's exit test, `cos-ui.exe` showing a
+    working COS screen with no Electron. Transitions come with layers (LG3) and the gates (EGX-M4).
+
+}
+
+box the-demo-cos-ui-exe-a-cos-screen-with-no : section id "egx.addendum-2026-12-02.the-demo-cos-ui-exe-a-cos-screen-with-no" uuid "74ddb045-fdfc-4118-81ae-16885bac7764" {
+  ## The demo: cos-ui.exe, a COS screen with no Electron (EGX-M1 input, the first proof of M6)
+  James Brooks, 2026-12-02: "okay i need a demonstation. nothing exists until proven. like need the electron replacement."
+  - Built (the coder's part): input on the surface (move, down, up, key, wheel; the title band drags, the rest is the program's), localhost
+    sockets in the native runtime (net_open/send/recv/close, 127.0.0.1 only), a 5 x 8 bitmap typeface as data (egx/core/font.eg), text
+    (egx/core/text.eg), fb.fill, an HTTP call over the sockets (egx/host/http.eg), and apps/cos_ui.eg.
+  - What it does: lists the systems COS manages (GET /api/cos/systems on :7799, again every two seconds), Start and Stop on each
+    (POST .../start|stop, { "by": "person" }; Stop asks "Sure?" first), Refresh, wheel scroll, x or Escape closes. COS is unchanged.
+  - Check anyone can run: `build/cos-ui.exe --shot frame.bmp` writes the first frame as a picture without opening a window.
+  - Failure kept: the first live Stop ended the window with "net_recv: the connection failed" (the connection was reset after the act).
+    A dropped answer is no longer fatal: net_recv returns what arrived, and the screen says what COS said.
+  - Not yet: the screen from a scene file (LG2), DPI scale, text input, the other COS screens, GPU.
+
+}
+
+box lg2-built-the-screen-is-a-scene-file-202 : section id "egx.addendum-2026-12-02.lg2-built-the-screen-is-a-scene-file-202" uuid "eb9d9fac-3435-4665-8343-5be72f10d6b5" {
+  ## LG2 built: the screen is a scene file (2026-12-02)
+  James Brooks, 2026-12-02: "move on. lg2" · "they need to be able to build one piece at a time. i want to be able to design it with copilot.
+  like i do you. where i critisize the hell out of it. but i also want to be able to built it myself using a ui at somepoint or eravos v2"
+  - Built (the coder's part): three element types in the scene format (egx/core/scene.eg): `text` (with "{field}" bindings), `button`
+    (label, on, confirm, hover_fill; the rect item carries the action), `list` (each, row: its children are one row's template, repeated per
+    data row that fits, scrolled by the wheel); `when` on any element (it exists, and takes room, only while a field is one of the values);
+    `sources` at scene level. Raster: text items, and a plain fill for square opaque boxes (no per-pixel shape work).
+  - apps/play.eg (build/egx-play.exe) plays any scene: reads each source from a system's route on this machine, re-reads it on its own
+    period, and reads the scene file again on every tick (a valid edit is drawn at once; an invalid one is refused and the reason shown).
+  - scenes/cos.scene is the COS systems screen as data. It supersedes apps/cos_ui.eg (removed; in git history).
+  - Checks: tests/core.eg 93/93 natively; tests/render_bmp.eg frames byte-equal to the goldens (rect 171373db…, panel 4f697f91…);
+    `egx-play.exe --shot frame.bmp scenes/cos.scene` renders COS's live list in 0.6 s.
+  - Not yet: text input (the chat screen needs it), clipping inside a box, row striping by index, DPI scale, caching of static layers.
+
+}
+
+box the-end-state-proposed-the-coder-s-readi : section id "egx.addendum-2026-12-02.the-end-state-proposed-the-coder-s-readi" uuid "682cc334-887a-40ed-8f6a-add4a2060e62" {
+  ## The end state (PROPOSED, the coder's reading; his to decide)
+  His words above, and "like we need a goal for the end state. like this is starting to compete with langraog".
+  1. Every COS screen is a scene file played by one native player; Electron is retired when the last screen has one.
+  2. A screen is built one element at a time; each element is a kind with a schema, and the checker refuses what does not fit it.
+  3. Three hands edit the same file: the copilot proposes a change and he criticises it until it holds (each criticism kept as a lesson);
+     the small local models fill one element at a time against its schema; he edits it himself live (the editor, LG-E0; or ERAVOS v2).
+  4. The next screen after this one: the chat (copilot), because it is small and because it is the place the copilot designs from.
+  Open: whether "langraog" means LangGraph (the agent-graph library); if so, the part that competes is COS's pipeline and gates, and
+  EGX is its face.
+
+}
+
+box the-chat-native-lg2b-2026-12-02 : section id "egx.addendum-2026-12-02.the-chat-native-lg2b-2026-12-02" uuid "64459e6e-83ba-4446-826b-3d9846eff142" {
+  ## The chat, native (LG2b, 2026-12-02)
+  James Brooks, 2026-12-02: "yes i want it to look identicle to the copilot chat, then it could also change the interface from the
+  conversation. also langraph pays immense amount in api costs, this will hopefully be free. next phase. get the chat built."
+  - Built (the coder's part): scenes/chat.scene, the copilot chat (copilot/chat, served on :3750) as a scene: its layout and colours read
+    from the live page, the same routes (/history, /say, /agents), nothing in Co-pilot changed. Core: text wrap, sizes "auto" (a bubble as
+    wide as its words, a turn as tall as its answer), lists of auto-height rows kept at the newest (from "end", the wheel reaching back),
+    an `input` element, when not_in, ASCII look-alikes for common punctuation. Runtime: net_poll (never waits), so a model's slow answer
+    does not freeze the window: the sent turn shows at once with "thinking...", the answer is drawn when it arrives.
+  - Not identical yet: the typeface (5 x 8 bitmap, larger than the page's 14.5 px proportional font), no folding "what it did" details, no
+    + upload, no agent menu, no paste, the 4 px corner of his bubble.
+  - Failure kept: a minimised window reports 0 x 0 and the player raised on a 0 x 0 scene (the COS window closed). Guarded.
+  - Next, his: the conversation changes the interface (the copilot writes the scene file; the player already redraws a valid change and
+    refuses an invalid one). And his question, "why not emerge.exe? since it adapts to the kind": yes, that is AD9 (emerge.adaptive.spec):
+    emerge.exe opening a .scene by its kind and playing it, so there is no second program name.
+
+}
+
+box lag-fixed-and-his-next-direction-2026-12 : section id "egx.addendum-2026-12-02.lag-fixed-and-his-next-direction-2026-12" uuid "8a5c50c8-da73-497a-80f8-2f4d70362a85" {
+  ## Lag fixed, and his next direction (2026-12-02, end of session)
+  James Brooks, 2026-12-02: "its laggy uo. also fonts are a great thing to add. or import." · "like its not getting the response. this is
+  amazing so far. chathisory could be api routes. maybe we should be making the ui builder first. wouldn't that be higher leverage? hooks
+  into the drawbridge. the way its built we can prioritize specific elements for speed. also lazy loading. like i want to be able to open
+  the file in eravos canvas and edit it in field."
+  - Lag (measured, then fixed; the coder's part): a frame at 800 x 600 was ~450 ms (300 ms converting a list of colours to bytes, ~150 ms
+    painting). The frame is now BGRX bytes written in place (runtime pixels, pixel_row, pixel_get, pixel_set), a rounded box's inside is
+    filled by spans with only its corners shaped per pixel, glyphs by runs: ~20 ms a frame. Goldens byte-equal, core 93/93.
+  - Failure kept: the chat window died on a typed key ("a map key must be a string"): the player made its state before the region's mark,
+    so a pass changed old state to point at what the pass made, then freed it. The mark is now taken before the state is made.
+  - The send waits at most three minutes, then the turn says no answer came. Why no answer came today: Cortex (RAID, :3748) was down, and
+    the copilot's /say files every message with RAID first.
+  - Fonts: the copilot page's own face, Space Grotesk, is in Nexus (cos/ui/core/fonts, OFL) as woff2. Importing it is a phase: Brotli and
+    TrueType read in Emerge, outlines rasterised with coverage, each size cached in his own glyph format (all static aspects cached).
+  - His direction, recorded as asks for the next session (not built): the UI builder first (higher leverage), hooked into the drawbridge;
+    per-element priority for speed; lazy loading; a scene opened in the ERAVOS canvas and edited in the field; chat history as API routes.
+}
