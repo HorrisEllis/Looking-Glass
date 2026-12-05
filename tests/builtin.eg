@@ -35,7 +35,7 @@ led.entry(LP, "egx.step", { what: "started" })
 var caught = ""
 try { raise("the surface went") } else err { caught = str(err.message) }
 check_eq("B-04 a failure is caught with its message", caught, "the surface went")
-led.entry(LP, "gap", { what: "egx-play stopped", why: caught })
+led.entry(LP, "gap", { type: "structural", message: "egx-play stopped: " + caught, pressure: 1.0, from: "egx-play" })
 let back = led.read(LP)
 check_eq("B-04 two entries, chained", back.count, 2)
 check_eq("B-04 the second is the gap, with why", find_text(back.entries[1], "the surface went") >= 0 and find_text(back.entries[1], "gap") >= 0, true)

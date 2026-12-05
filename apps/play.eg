@@ -180,9 +180,11 @@ fn draw(st0) {
   // what lives behind the elements (the under hook: particles, light), then the elements; the scene and what is under it are one surface
   let under = parts.under(g.items, view_of(st, surface.width(), surface.height()))
   let key = json([surface.width(), surface.height(), scene.background, under, g.items])
-  if not ly.reuse("scene", key) {
+  let ru = ly.reuse(st.layers, "scene", key)
+  st.layers = ru.ls
+  if not ru.hit {
     rn.paint(scene, {}, under + g.items)
-    ly.keep("scene", key)
+    st.layers = ly.keep(st.layers, "scene", key)
   }
   st = paced(st)
   if st.build and st.sel != "" { outline(items, st.sel) }
@@ -539,7 +541,7 @@ while i < len(a) {
 let LEDGER = "egx.ledger"
 fn step(what) { led.entry(LEDGER, "egx.step", { what: what }) }
 fn hold(why) {
-  led.entry(LEDGER, "gap", { what: "egx-play stopped", why: why })      // P2: nothing fails silently
+  led.entry(LEDGER, "gap", { type: "structural", message: "egx-play stopped: " + why, pressure: 1.0, from: "egx-play" })   // P2, a GapBody (6.3)
   eprint("egx-play: " + why)
   eprint("(this window closes in 60 seconds)")
   sleep_ms(60000)
@@ -588,7 +590,7 @@ if not pixel_font {
 // the gate's mark is taken before the state it hands on is made: state made before the mark and changed in a pass would keep
 // pointing at what the pass made after region_end freed it (2026-12-02: the chat window died on a typed key, "a map key must be a string")
 let gate = region_begin()
-var st = { scene: first.scene, text: first.text, data: {}, vals: { status: "" }, hover: "", confirm: "", scroll: {}, ticks: 0, pending: [],
+var st = { scene: first.scene, text: first.text, layers: ly.fresh(), data: {}, vals: { status: "" }, hover: "", confirm: "", scroll: {}, ticks: 0, pending: [],
   build: building, boxes: first.boxes, sel: sel0, path: path, drag: null, pick: -1, pick_sel: "", px: px0, py: py0, overlay: overlay,
   motion: motion, drawn: null, drawn_wh: "", glide_from: null, glide_at: 0, slow_at: 0, rate: 250 }
 st.vals[bd.INPUT] = ""

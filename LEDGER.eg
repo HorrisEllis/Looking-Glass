@@ -253,3 +253,13 @@ box l-081-2026-12-05-the-event-ledger : section id "egx.ledger.l-081" uuid "7b2e
   CIE-EG's ledger on disk, carried inside Emerge's compiler since Nexus 0.60.708), one entry per start step, and whatever stops the window is
   caught, written as a gap entry (P2, nothing fails silently) and held on screen for 60 seconds. tests/builtin.eg B-04.
 }
+
+box l-082-2026-12-05-the-kept-layer : section id "egx.ledger.l-082" uuid "8c3f5d4b-0e6a-4b2c-9f94-5a7d1e3b0c82" {
+  ## L-082 — 2026-12-05 — the kept layer was freed with its frame
+  His second run on Windows: the particles drew, the scene did not, and the held message began "egx-play: a fn h…" (a fn has no fields).
+  Cause, read from the code and reproduced natively: layers.eg kept the scene's surface in a module variable, set inside a frame; the frame's
+  region freed it at region_end and the next frame read it back as garbage. The same class as L-045 (2026-12-02). Now the layers' state is a
+  value the player holds in its state (st.layers), made after the gate and handed on through region_end; layers.eg has no module variable.
+  tests/layers.eg L-05: three frames, each ended at the gate, the surface drawn once and reused twice. The gap entry is CIE-EG's GapBody (type,
+  message, pressure, from).
+}
