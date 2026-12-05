@@ -542,11 +542,22 @@ if not first.ok {
 // loaded and its glyphs drawn before the gate, so they outlive every pass. --pixel keeps the 5 x 8 bitmap font.
 // 2026-12-05 (his: "the font dude its not minecraft. like able. like beautiful font. like fantasty font."): the scene names its face
 // (font = "Cinzel"); a face is a .ttf file in fonts/, so adding one is adding a file. Without a name, Space Grotesk.
+/** the folder a path is in ("." when none) */
+fn folder_of(p) {
+  var i = len(p) - 1
+  while i >= 0 {
+    if p[i] == "/" or p[i] == "\\" { return slice(p, 0, i) }
+    i -= 1
+  }
+  return "."
+}
 if not pixel_font {
   var face = "SpaceGrotesk-Regular"
   if has(first.scene, "font") { face = first.scene.font }
   var fp = "fonts/" + face + ".ttf"
   if not path_exists(fp) { fp = "../fonts/" + face + ".ttf" }
+  // opened from anywhere (Emerge's scene kind runs the player from Nexus's root): the faces beside the scene's folder, scenes/../fonts
+  if not path_exists(fp) { fp = folder_of(path) + "/../fonts/" + face + ".ttf" }
   if path_exists(fp) { tx.use_font(fp) } else { eprint("egx-play: no face " + face + " in fonts/; the bitmap font is used") }
 }
 // the gate's mark is taken before the state it hands on is made: state made before the mark and changed in a pass would keep

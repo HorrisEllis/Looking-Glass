@@ -83,8 +83,16 @@ fn code_of(b, kind) {
   return ""
 }
 
+/** whether a path is whole: /… or a drive's (D:/…) */
+fn absolute(p) = (len(p) > 0 and p[0] == "/") or (len(p) > 2 and p[1] == ":" and (p[2] == "/" or p[2] == "\\"))
+
 /** a component's code with its uses pointed at egx/ from where it is written (out/components/) */
 fn pointed(text, dir, out) {
+  // a dir given whole (/…, D:/…, as Emerge's scene kind gives it when it builds the player from elsewhere): the uses name it whole
+  if absolute(dir) {
+    let whole_parent = slice(dir, 0, max(len(dir) - len("/components"), 0))
+    return replace(replace(text, "use \"./", "use \"" + dir + "/"), "use \"../", "use \"" + whole_parent + "/")
+  }
   var up = ""
   for part in split(out + "/components", "/") {
     if len(part) > 0 and part != "." { up = up + "../" }
