@@ -16,6 +16,6 @@ Read in this order:
 Where it is: `STATUS.md` (read it before trusting anything). The software half of LG1 is written in `lg/core/` — scene data to pixels to a .bmp —
 but **no Emerge code here has been run yet**; `tests/core.eg` is the first thing to run. The window half of LG1 is not started.
 
-Layout: `egx/core/` (the engine, one file per piece) · `egx/host/` (the window, files, the builder) · `egx/components/` (every layer above the scene, each one disposable file; SPEC.md ADDENDUM 2026-12-05) · `egx/shell/compose.eg` (composes them into `build/components.eg` before the player is built) · `apps/` · `scenes/` · `tests/` (+ `golden/`) · `tools/oracle/` (a Python cross-check, not part of the product).
+Layout: `egx/core/` (the engine, one file per piece) · `egx/host/` (the window, files, the builder) · `egx/components/` (every layer above the scene, each one disposable file; SPEC.md ADDENDUM 2026-12-05) · `egx/hooks/` (the hooks the shell and its components connect by, each a data file; add one to add a hook) · `egx/shell/compose.eg` (composes the components and hooks into `build/components.eg` before the player is built) · `apps/` · `scenes/` · `tests/` (+ `golden/`) · `tools/oracle/` (a Python cross-check, not part of the product).
 
 Build order: `emerge egx/shell/compose.eg -o build/compose`, run `build/compose` from the repository's root, then `emerge apps/play.eg --target windows -o build/egx.exe`.

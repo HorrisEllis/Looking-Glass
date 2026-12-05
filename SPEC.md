@@ -279,3 +279,33 @@ to connect with. like virtual inputs. eventually well do 3d objects. like this h
   Proposed as IF2, a component like the others, so it too can be removed.
 - **3D objects** → recorded as direction. No map yet: it needs the layer surfaces (§2.4) first.
 
+### Later still, 2026-12-05: fluid, nothing less; open hooks; layers; agents (his; built, first slices)
+His words, verbatim: "fluid. get it fluid nothing less. adding layers to the ui. also the ability to edit it in realtime. remember none of is
+this is close boxes. like we need hooks to connect things. open ended. etc" · "this is also meant to help slms build immensely powerful and
+beautul ui. but also for humans alos."
+
+- **§2.2, the hooks are open (C5, L-068).** No closed list of hooks. Each hook is data: a file in `egx/hooks/` (or a hook box a component
+  carries) with `args`, `combine` (list, text, first, chain) and `order` (up: lowest layer first; down: highest first). The composer writes
+  each hook from its file. A component's function takes the hook's args, then its settings last. Add a hook by adding a file; any component
+  can answer it. Five today: over, text, target, **input** (a chain from the top layer down: each layer passes an event on, changed or not,
+  or takes it) and **events** (virtual input that layers add on a tick).
+- **§2.3, one road for people and agents (C5, IF2; L-068, L-072).** Every event is `{ what, x, y, key, from }`, from a person or an
+  agent, and goes down the input hook before the scene sees it. The agent door (`egx/components/agent.eg`, disposable) turns an agent's
+  local packets (move, down, up, click, key, type, wheel) into virtual input, tells a model in its text where to connect, and draws where
+  the agent points, so a person sees it.
+- **§2.1, elements change shape (F2b, L-069).** Before anything folds, a layout that cannot fit its way at its children's smallest, but can
+  the other way, changes shape (a row becomes a column, or back), recorded with why. A written size is preferred, never fixed: a row that
+  must become a column asks its parent for the height. `layout.shape = "fixed"` keeps it as written.
+- **§2.6, motion (L-070).** When a layout changes (a drop, the file edited by a person or a model, a reshape, a fold), each item glides from
+  where it was drawn to its new place, eased out, interruptible (a new change starts from where things are). `--motion <ms>` (180; 0
+  is none). The motion budget is kept: the tick runs at 16 ms only while something glides (Emerge's `surface_rate`, Nexus 0.60.704).
+- **§2.4, each layer its own surface (L-071).** A layer's surface is the pixels it drew, kept with the key of what it drew. While the key
+  is the same, it is put back, not drawn again (idle); `unload` frees it. The scene is kept while only the layers over it change. Measuring
+  first found the real cost: a ring's empty inside was shaded pixel by pixel. Only its edges are shaded now (same pixels), and the layers over
+  the chat went from 152 ms to 27 ms.
+- **Real-time editing** stands on what was built before (the scene file watched four times a second; the builder's live drag), now with
+  motion, so an edit by a person or a model is seen as a change, not a jump.
+- Not yet, said plainly: a run in the window on Windows (all of this is checked natively on Linux, and egx.exe compiles); each component's own
+  surface with alpha; an answer back to the agent after each act; soft constraints between groups; text that rewraps to give room (the COS
+  header still folds at 480 × 320 because its summary is one unwrapped line); any file as an element (A_D8, his to confirm); 3D.
+
