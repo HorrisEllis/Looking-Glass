@@ -309,3 +309,25 @@ beautul ui. but also for humans alos."
   surface with alpha; an answer back to the agent after each act; soft constraints between groups; text that rewraps to give room (the COS
   header still folds at 480 × 320 because its summary is one unwrapped line); any file as an element (A_D8, his to confirm); 3D.
 
+### Then: the pipeline, the design, faces, particles, any file adapting (his; mapped and part built)
+His words, verbatim: "it also needs to hook into the pipeline at somepointyes. after you get it fluid the test. then lets test the design.
+also the font dude its not minecraft. like able. like beautiful font. like fantasty font. . also like particles, stuff like this:
+https://rheon.world/projects/raven/ or idearium, or eravos canvas. reactive colors. lots of layers and dynamic canvas components. but this
+will replace that." · "eg can be database files. node files. music files. image. video. they could potentially adapt mid way through a video
+or song. like adaptive and fluid"
+
+- **The design test (built, L-075).** `scenes/showcase.eg` and `tests/design.eg`, looked at. It found a fault and the fault was fixed:
+  an unwrapped line now steps down in size before it is cut.
+- **Faces (built, L-073).** A scene names its face; a face is a .ttf in fonts/. Cinzel, Cinzel Decorative and Cormorant Garamond were added
+  (SIL Open Font License).
+- **Particles and reactive colour (built, L-074).** A disposable layer under the elements, alive only while it asks for frames. Two more hooks
+  as files: `under` and `frames`. rheon.world could not be reached from here; the first look is Nexus's own home-screen void.
+  **It replaces** (his "this will replace that") Nexus's canvas effects in Idearium and the ERAVOS canvas, once EGX runs there. That move is
+  not mapped yet: each canvas would become an EGX scene with layers. Lines between near particles (the void has them) wait on a line primitive.
+- **Any file a .eg, adapting mid-stream** → Emerge's A_D8, now answered by him: .eg for everything, the kind inside saying what it is
+  (emerge.adaptive.spec, ADDENDUM 2026-12-05 later). AD8 grows: a song or a video is a field whose next part can change while it plays, and a
+  database is a kind like the others. For EGX: an element that is a media .eg, drawn by its kind. Not built.
+- **The pipeline, "at some point"** → COS's pipeline canvas (Nexus docs/2026-11-08-pipeline-canvas-phasemap.spec; PC_D10, "the canvas is the
+  surface tools are made"). EGX would reach it as any system reaches another: a component that talks to COS's routes, not a link inside the
+  shell (AXIOMS §5.9). Mapped as direction, not yet a phase; his "at some point" sets it after fluid and the design.
+
