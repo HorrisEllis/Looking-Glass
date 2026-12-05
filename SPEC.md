@@ -355,3 +355,10 @@ also be nodes. database files."
 - **"build the chat ui shortcut?"** His shortcut opens build/egx.exe; it shows the new work only once the player is built on his machine.
   The reading (a shortcut that builds, then opens) is his to confirm.
 
+
+## ADDENDUM 2026-12-05 (after Nexus 0.60.706) — films made by our own, not ffmpeg
+His words, 2026-12-05: "okay that needs to be replaced by our own at some point. like the actual file."
+The seal film was made by tests/morph.eg (EGX's engine, frames as raw pixels) and then joined into a GIF by ffmpeg, an outside tool. That
+step becomes ours: the film is written by Emerge/EGX itself, and the film is a .eg, a media file of Emerge's AD8 (a node file whose box holds
+media, opened as its media; it may adapt while it plays). Pending, "at some point" (his); not built. Where it lands: AD8's media kinds in
+Nexus (emerge.adaptive.spec), with EGX writing the frames and drawing such a file as an element.
