@@ -211,6 +211,83 @@ fn module_text(cs, known) {
   return join(ls, "\n") + "\n"
 }
 
+/** one byte as it stands inside an Emerge string literal (the escapes Emerge's embed.eg uses) */
+fn esc(x) {
+  if x == 10 { return [92, 110] }
+  if x == 9 { return [92, 116] }
+  if x == 13 { return [92, 114] }
+  if x == 34 { return [92, 34] }
+  if x == 92 { return [92, 92] }
+  if x == 123 { return [92, 123] }
+  if x == 125 { return [92, 125] }
+  if x == 0 { return [92, 48] }
+  return [x]
+}
+
+/** a file appended to f as the inside of a string literal, 4096 bytes at a time, each in a region (a font is 100 KB and more) */
+fn append_literal(f, src) {
+  let b = read_bytes(src)
+  let n = byte_len(b)
+  var i = 0
+  while i < n {
+    let gate = region_begin()
+    var part = []
+    let end = min(i + 4096, n)
+    for k in i..end { part = push(part, esc(b[k])) }
+    append_bytes(f, bytes(part))
+    region_end(gate, null)
+    i = end
+  }
+}
+
+/** a file appended to f as hex, two digits a byte, 4096 bytes at a time (a font's bytes are not UTF-8, which Emerge's source must be) */
+fn append_hex(f, src) {
+  let digits = "0123456789abcdef"
+  let b = read_bytes(src)
+  let n = byte_len(b)
+  var i = 0
+  while i < n {
+    let gate = region_begin()
+    var part = []
+    let end = min(i + 4096, n)
+    for k in i..end {
+      let x = b[k]
+      part = push(part, slice(digits, x >> 4, (x >> 4) + 1) + slice(digits, x & 15, (x & 15) + 1))
+    }
+    append_file(f, join(part, ""))
+    region_end(gate, null)
+    i = end
+  }
+}
+
+/** out/builtin.eg: the scene the player plays when it is given none (scenes/seal.eg, the demo) and the face it names, carried inside
+    the exe, so egx.exe alone, anywhere, plays it. His, 2026-12-05: "i cant download that file. just need the file" · "it opens command
+    prompt and then closes". root is the repository's (the folder holding egx/ and scenes/). */
+fn write_builtin(root, out) {
+  let f = out + "/builtin.eg"
+  let scene_path = root + "scenes/seal.eg"
+  write_file(f, "// build/builtin.eg — written by egx/shell/compose.eg: the demo scene and its face (as hex), carried inside the player. Do not edit.\n")
+  var face = ""
+  if path_exists(scene_path) {
+    let st = read_file(scene_path)
+    let fi = find_text(st, "font = \"")
+    if fi >= 0 {
+      let rest = slice(st, fi + 8, len(st))
+      face = slice(rest, 0, find_text(rest, "\""))
+    }
+    append_file(f, "let SCENE = \"")
+    append_literal(f, scene_path)
+    append_file(f, "\"\n")
+  } else { append_file(f, "let SCENE = \"\"\n") }
+  let face_path = root + "fonts/" + face + ".ttf"
+  if face != "" and path_exists(face_path) {
+    append_file(f, "let FACE = " + box.show(face) + "\nlet FONT = \"")
+    append_hex(f, face_path)
+    append_file(f, "\"\n")
+  } else { append_file(f, "let FACE = \"\"\nlet FONT = \"\"\n") }
+  if path_exists(scene_path) { print("compose: built in, " + scene_path + " (face " + face + ")") }
+}
+
 let a = args()
 var dir = "egx/components"
 var out = "build"
@@ -236,6 +313,7 @@ if not path_exists(out) { make_dir(out) }
 if not path_exists(out + "/components") { make_dir(out + "/components") }
 for c in f.ok { write_file(out + "/components/" + c.name + ".eg", pointed(c.code, dir, out) + "\n") }
 write_file(out + "/components.eg", module_text(f.ok, hk.known))
+write_builtin(slice(dir, 0, max(len(dir) - len("egx/components"), 0)), out)
 var names = []
 for c in f.ok { names = push(names, c.name + " (layer " + str(c.layer) + ")") }
 if len(names) == 0 { print("compose: no components; the shell runs with none") } else { print("compose: " + join(names, ", ")) }

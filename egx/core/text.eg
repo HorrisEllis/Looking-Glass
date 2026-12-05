@@ -14,8 +14,16 @@ var cache = {}
 
 fn em_px(scale) = 8 * scale
 
-fn use_font(path) {
-  face = T.load(path)
+fn use_font(path) = use_face(T.load(path))
+
+/** a face carried inside the player (its bytes), named for errors */
+fn use_font_bytes(b, name) = use_face(T.load_bytes(b, name))
+
+/** a face carried inside the player as hex (build/builtin.eg) */
+fn use_font_hex(h, name) = use_font_bytes(T.bytes_of_hex(h), name)
+
+fn use_face(f) {
+  face = f
   cache = {}
   for sc in [1, 2, 3] {
     for code in 32..127 { cache[str(sc) + ":" + str(code)] = glyph_now(code, sc) }

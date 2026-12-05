@@ -21,8 +21,34 @@ fn u32(b, o) = u16(b, o) * 65536 + u16(b, o + 2)
 
 fn tag_at(b, o) = utf8(slice(b, o, o + 4))
 
-fn load(path) {
-  let b = read_bytes(path)
+fn load(path) = load_bytes(read_bytes(path), path)
+
+/** bytes from hex, two digits a byte, 4096 at a time, each in a region (a face carried inside the player as hex: 250 KB of text) */
+fn bytes_of_hex(h) {
+  let b = bytes(h)
+  let n = byte_len(b) / 2
+  var chunks = []
+  var i = 0
+  while i < n {
+    let gate = region_begin()
+    var part = []
+    let end = min(i + 4096, n)
+    for k in i..end {
+      var hi = b[2 * k] - 48
+      if hi > 9 { hi = hi - 39 }
+      var lo = b[2 * k + 1] - 48
+      if lo > 9 { lo = lo - 39 }
+      part = push(part, hi * 16 + lo)
+    }
+    let kept = region_end(gate, bytes(part))
+    chunks = push(chunks, kept)
+    i = end
+  }
+  return bytes(chunks)
+}
+
+/** a face from its bytes (a font carried inside the player, build/builtin.eg); path names it in errors */
+fn load_bytes(b, path) {
   let nt = u16(b, 4)
   var t = {}
   for i in 0..nt {

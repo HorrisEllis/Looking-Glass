@@ -36,6 +36,7 @@ use "../egx/core/text.eg" as tx
 use "../egx/core/raster.eg" as rs
 use "../egx/core/motion.eg" as mo
 use "../egx/core/layers.eg" as ly
+use "../build/builtin.eg" as builtin                            // the demo and its face, inside the exe (compose writes it)
 use "../build/components.eg" as parts                           // the shell's components, composed by egx/shell/compose.eg (C2)
 
 fn sized(scene, w, h) {
@@ -529,15 +530,35 @@ while i < len(a) {
     i = i + 1
   }
 }
-if path == "" {
-  path = "scenes/cos.eg"
-  if not path_exists(path) { path = "../scenes/cos.eg" }
-}
-let first = sf.load(path)
-if not first.ok {
-  eprint("egx-play: " + first.why)
+/** said where it can be read: Windows closes a console when its program ends, so the reason stays on screen first. His, 2026-12-05: "it
+    opens command prompt and then closes" */
+/** a step of the start, appended to egx-play.log in the folder it was started from: if the window never shows, the last line says how far
+    it got (a crash closes the console before anything can be read) */
+fn step(what) { append_file("egx-play.log", str(now_ms()) + " " + what + "\n") }
+fn hold(why) {
+  step("stopped: " + why)
+  eprint("egx-play: " + why)
+  eprint("(this window closes in 60 seconds)")
+  sleep_ms(60000)
   exit(1)
 }
+// given no scene, the player plays the one carried inside it (the demo, scenes/seal.eg when it was built), so egx.exe alone plays something;
+// the launchers name their scenes and are unchanged
+step("started")
+var first = null
+if path == "" and len(builtin.SCENE) > 0 {
+  first = sf.parse(builtin.SCENE)
+  first.text = builtin.SCENE
+  path = "(built in)"
+} else {
+  if path == "" {
+    path = "scenes/cos.eg"
+    if not path_exists(path) { path = "../scenes/cos.eg" }
+  }
+  first = sf.load(path)
+}
+if not first.ok { hold(first.why) }
+step("scene read: " + path)
 // the typeface (2026-12-02, his "It needs to look at good as it was" · "Use the same as the other?"): Space Grotesk, as COS's Electron screens;
 // loaded and its glyphs drawn before the gate, so they outlive every pass. --pixel keeps the 5 x 8 bitmap font.
 // 2026-12-05 (his: "the font dude its not minecraft. like able. like beautiful font. like fantasty font."): the scene names its face
@@ -558,7 +579,8 @@ if not pixel_font {
   if not path_exists(fp) { fp = "../fonts/" + face + ".ttf" }
   // opened from anywhere (Emerge's scene kind runs the player from Nexus's root): the faces beside the scene's folder, scenes/../fonts
   if not path_exists(fp) { fp = folder_of(path) + "/../fonts/" + face + ".ttf" }
-  if path_exists(fp) { tx.use_font(fp) } else { eprint("egx-play: no face " + face + " in fonts/; the bitmap font is used") }
+  if path_exists(fp) { tx.use_font(fp) } else if face == builtin.FACE and len(builtin.FONT) > 0 { tx.use_font_hex(builtin.FONT, face) } else { eprint("egx-play: no face " + face + " in fonts/; the bitmap font is used") }
+  step("face: " + face)
 }
 // the gate's mark is taken before the state it hands on is made: state made before the mark and changed in a pass would keep
 // pointing at what the pass made after region_end freed it (2026-12-02: the chat window died on a typed key, "a map key must be a string")
@@ -612,7 +634,9 @@ if shot != "" {
   print("egx-play: " + st.vals.status + "; frame written to " + shot)
   exit(0)
 }
+step("opening the window")
 surface.open(win_w, st.scene.size.h)
+step("window open")
 var open = true
 while open {
   let got = surface.next()

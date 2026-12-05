@@ -1,0 +1,30 @@
+// tests/builtin.eg — the demo carried inside the player (build/builtin.eg, written by egx/shell/compose.eg): egx.exe alone, anywhere, plays
+// scenes/seal.eg in its own face. His, 2026-12-05: "i cant download that file. just need the file" · "it opens command prompt and then
+// closes". Run from the repository's root after compose. Writes build/builtin.bmp, the first frame as the player draws it, to be looked at.
+use "../build/builtin.eg" as builtin
+use "../egx/host/scenefile.eg" as sf
+use "../egx/core/scene.eg" as sc
+use "../egx/core/render.eg" as rn
+use "../egx/core/text.eg" as tx
+use "../egx/core/bmp.eg" as bmp
+
+var passed = 0
+fn check_eq(name, got, want) {
+  if got != want { raise("FAILED {name}: got {repr(got)}, wanted {repr(want)}") }
+  passed += 1
+}
+
+use "../egx/core/ttf.eg" as T
+
+check_eq("B-01 the scene inside is scenes/seal.eg, byte for byte", builtin.SCENE, read_file("scenes/seal.eg"))
+let r = sf.parse(builtin.SCENE)
+check_eq("B-01 it parses as a scene", r.ok, true)
+check_eq("B-02 the face named is the scene's", builtin.FACE, r.scene.font)
+let fb = T.bytes_of_hex(builtin.FONT)
+check_eq("B-02 the face inside is fonts/Cinzel.ttf, byte for byte", fb == read_bytes("fonts/" + builtin.FACE + ".ttf"), true)
+tx.use_font_bytes(fb, builtin.FACE)
+sc.set_ctx({ data: {}, vals: { open: 0 }, hover: "", confirm: "", scroll: {} })
+let items = rn.render(r.scene, {})
+check_eq("B-03 the first frame draws the seal", len(items) > 3, true)
+write_bytes("build/builtin.bmp", bmp.encode())
+print("checks passed: " + str(passed))

@@ -231,3 +231,17 @@ box l-079-2026-12-05-no-md-files : section id "egx.ledger.l-079" uuid "5f0c2a1e-
   egx.spec; README, STATUS, LEDGER, PHASEMAP, PHASEMAP-EMERGE, the five ADDENDUMs and the ERAVOS note became .eg, each heading a section
   box. Each read back byte for byte before its .md was deleted; references renamed.
 }
+
+box l-080-2026-12-05-the-exe-alone : section id "egx.ledger.l-080" uuid "6a1d3b2f-8c4e-4f0a-9d72-3e5b9c1f8a80" {
+  ## L-080 — 2026-12-05 — egx.exe alone plays the demo; a stop stays on screen
+  His words: "i cant download that file. just need the file" · "it does nothing" · "it opens command prompt and then closes".
+  Not seen on Windows here (Wine does not run in this container), so the cause was read from the code: started from a folder without
+  scenes/ beside it, the player found no scene, said so and ended, and Windows closed its console. Now compose writes build/builtin.eg
+  (scenes/seal.eg and its face, Cinzel, as hex) and the player, given no scene, plays that, so egx.exe alone plays the demo anywhere. A stop
+  is said and held 60 seconds; each step of the start is appended to egx-play.log beside where it was started (started, scene read, face,
+  opening the window, window open), so a crash shows how far it got. tests/builtin.eg: the scene and face inside are the files byte for
+  byte, and the first frame draws in Cinzel. egx.exe 1.06 MB.
+  His next words, the same day: "okay so this needs to compile on my pc. using nexus from start to finish. like nexus needs the ability to
+  creete the exe. installing it would help. or having the ability to open it in copilot. like imaging i ask copilot and it does what you
+  did step by step. can the .eg also be the exe?"
+}
