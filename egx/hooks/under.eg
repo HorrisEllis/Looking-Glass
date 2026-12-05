@@ -1,0 +1,11 @@
+// egx/hooks/under.eg — a hook: a point where the shell and its components connect. Data: the composer (egx/shell/compose.eg) writes the
+// shell's under() from this file, calling every component that answers it. Add a hook by adding a file here (or a hook box inside a
+// component); delete one and nothing names it. James Brooks, 2026-12-05: "remember none of is this is close boxes. like we need hooks to
+// connect things. open ended." · "also like particles ... reactive colors. lots of layers and dynamic canvas components."
+
+box under : hook id "egx.hook.under" uuid "a7aa0078-2ab1-4bf8-98fd-467ca8d8e60e" {
+  args = ["items", "view"]
+  combine = "list"
+  order = "up"
+  about = "items drawn under the scene's elements, over its background, lowest layer first: what lives behind the UI (particles, light)"
+}

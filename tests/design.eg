@@ -1,0 +1,77 @@
+// tests/design.eg — the design test (his, 2026-12-05: "after you get it fluid the test. then lets test the design. also the font dude its not
+// minecraft. like able. like beautiful font. like fantasty font." · "also like particles ... reactive colors."). Natively, no window: the
+// showcase scene in its own face (Cinzel) over the particles layer, at its own size and narrow, written to build/design-*.bmp to be looked
+// at. Run from the repository's root, after egx/shell/compose.eg has written build/.
+use "../egx/host/scenefile.eg" as sf
+use "../egx/core/scene.eg" as sc
+use "../egx/core/render.eg" as rn
+use "../egx/core/raster.eg" as rs
+use "../egx/core/bmp.eg" as bmp
+use "../egx/core/text.eg" as tx
+use "../build/components.eg" as parts
+
+var passed = 0
+
+fn check_eq(name, got, want) {
+  if got != want { raise("FAILED {name}: got {repr(got)}, wanted {repr(want)}") }
+  passed += 1
+}
+
+let r = sf.load("scenes/showcase.eg")
+check_eq("D-01 the showcase loads", r.ok, true)
+check_eq("D-01 it names its face", r.scene.font, "Cinzel")
+check_eq("D-01 the face is a file in fonts/", path_exists("fonts/" + r.scene.font + ".ttf"), true)
+tx.use_font("fonts/" + r.scene.font + ".ttf")
+sc.set_ctx({ data: {}, vals: { status: "" }, hover: "", confirm: "", scroll: {} })
+
+/** one frame as the window draws it: background, what lives under the elements, the elements, the layers over them */
+fn frame(scene, px, py, t, out) {
+  let items = sc.flatten(scene, {})
+  let view = { w: scene.size.w, h: scene.size.h, px: px, py: py, sel: "", build: false, overlay: false, t: t }
+  let under = parts.under(items, view)
+  rn.paint(scene, {}, under + items)
+  rs.draw_all(parts.over(items, view))
+  if out != "" { write_bytes(out, bmp.encode()) }
+  return { items: items, under: under }
+}
+
+// D-02: the living background, under the elements
+let f1 = frame(r.scene, 560, 330, 4000, "build/design-wide.bmp")
+var dots = 0
+for it in f1.under { if find_text(it.id, "egx-particle-") == 0 { dots += 1 } }
+check_eq("D-02 the particles are drawn under the elements", dots, parts.conf_c_particles().count)
+check_eq("D-02 it asks for frames while alive", parts.frames({ w: 960, h: 600, px: -1, py: -1, sel: "", build: false, overlay: false, t: 0 }), 33)
+let f2 = frame(r.scene, 560, 330, 4500, "")
+check_eq("D-02 alive: half a second later the particles have moved", json(f1.under) != json(f2.under), true)
+let f3 = frame(r.scene, 560, 330, 4000, "")
+check_eq("D-02 the same moment draws the same picture", json(f1.under) == json(f3.under), true)
+
+// D-03: reactive colour: a particle near the pointer is brighter than it is with the pointer away
+let away = frame(r.scene, -1, -1, 4000, "")
+var nearest = -1
+var best = 1000000000
+for i, it in away.under {
+  let dx = it.x + idiv(it.w, 2) - 560
+  let dy = it.y + idiv(it.h, 2) - 330
+  if dx * dx + dy * dy < best {
+    best = dx * dx + dy * dy
+    nearest = i
+  }
+}
+let id = away.under[nearest].id
+var lit = null
+for it in f1.under { if it.id == id { lit = it } }
+check_eq("D-03 the particle nearest the pointer brightens", lit.fill.a > away.under[nearest].fill.a, true)
+check_eq("D-03 and changes colour", lit.fill.c != away.under[nearest].fill.c, true)
+check_eq("D-03 the light follows the pointer", f1.under[0].id, "egx-light-0")
+
+// D-04: narrow, the row of cards becomes a column (F2b), and it is still drawn whole
+var narrow = clone(r.scene)
+narrow.size = { w: 420, h: 900 }
+frame(narrow, 210, 400, 4000, "build/design-narrow.bmp")
+var reshaped = ""
+for x in sc.reshaped() { reshaped = reshaped + x.id + " " }
+check_eq("D-04 the cards became a column", find_text(reshaped, "cards") >= 0, true)
+check_eq("D-04 nothing folded", len(sc.folded()), 0)
+
+print("checks passed: " + str(passed))

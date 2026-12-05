@@ -1,0 +1,160 @@
+// showcase.eg — the design test (his, 2026-12-05: "then lets test the design. also the font dude its not minecraft. like able. like
+// beautiful font. like fantasty font." · "also like particles ... reactive colors. lots of layers and dynamic canvas components."). A scene
+// in Cinzel with see-through cards over the living background (egx/components/particles.eg, drawn under the elements). Every size here is
+// preferred, never fixed: at a narrow width the row of cards becomes a column (F2b).
+
+box showcase : scene id "showcase" uuid "bf527596-5636-4010-b3ca-51e370d63309" {
+  egx = 1
+  w = 960
+  h = 600
+  background = [6, 8, 18]
+  font = "Cinzel"
+  box root : group id "root" uuid "33034b2f-6db5-428c-9bdb-443a804ba716" {
+    box layout : map id "root.layout" uuid "abce22a7-1e5f-4784-b7c2-ecce4e846f39" {
+      dir = "col"
+      pad = 44
+      gap = 16
+      align = "stretch"
+    }
+    box title : text id "title" uuid "816c7576-eac2-4c94-aaf9-8abf308079a6" {
+      h = "auto"
+      text = "EmergentGraphics"
+      size = 6
+      center = true
+      color = [240, 214, 150]
+    }
+    box subtitle : text id "subtitle" uuid "f707e362-61f2-4120-bb1c-cd066964a3dc" {
+      h = "auto"
+      text = "the other half of Emerge"
+      size = 3
+      center = true
+      color = [160, 182, 224]
+    }
+    box space-top : group id "space-top" uuid "575fdcd6-75a8-4332-abb9-6c57a5b35573" {
+      grow = 1
+    }
+    box cards : group id "cards" uuid "7aefcae8-0ad3-4400-b09f-3d98fd24c61c" {
+      h = "auto"
+      box layout : map id "cards.layout" uuid "01c09e9b-7b09-4d56-a777-d8c7760e7e44" {
+        dir = "row"
+        gap = 20
+        align = "stretch"
+      }
+      box card-1 : rect id "card-1" uuid "c98df1d5-0544-4759-a8c9-b31ec66cf644" {
+        grow = 1
+        radius = 18
+        fill = [14, 20, 40, 190]
+        box border : map id "card-1.border" uuid "b8511289-99ab-4ea5-be67-717c2e421890" {
+          width = 1
+          color = [110, 140, 210, 120]
+        }
+        box layout : map id "card-1.layout" uuid "f9ab92ec-dbde-4470-a790-01ad31c08d1c" {
+          dir = "col"
+          pad = 20
+          gap = 10
+          align = "stretch"
+        }
+        box card-1-head : text id "card-1-head" uuid "58eff211-013e-4c0c-9754-7f6c0b376b68" {
+          h = "auto"
+          text = "Fluid"
+          size = 3
+          color = [236, 208, 140]
+        }
+        box card-1-body : text id "card-1-body" uuid "436c27b4-78b5-441d-b627-aa13825a8ee0" {
+          h = "auto"
+          text = "Each element is a field. It adapts to the page, changes shape, and glides when it moves."
+          size = 2
+          wrap = true
+          color = [176, 190, 220]
+        }
+      }
+      box card-2 : rect id "card-2" uuid "fe85a208-972d-428f-96a9-18daf4c8e135" {
+        grow = 1
+        radius = 18
+        fill = [14, 20, 40, 190]
+        box border : map id "card-2.border" uuid "02ea0049-c572-4681-af22-2b6ca67618d4" {
+          width = 1
+          color = [110, 140, 210, 120]
+        }
+        box layout : map id "card-2.layout" uuid "4746f2cd-a2a6-4f58-9e3e-ac5f84ce0cc4" {
+          dir = "col"
+          pad = 20
+          gap = 10
+          align = "stretch"
+        }
+        box card-2-head : text id "card-2-head" uuid "0eb88ca4-05c9-46f6-9a94-5c7fcf926965" {
+          h = "auto"
+          text = "Layered"
+          size = 3
+          color = [236, 208, 140]
+        }
+        box card-2-body : text id "card-2-body" uuid "a2301ee9-8324-40fa-89ba-f3fe0e2aa86e" {
+          h = "auto"
+          text = "Every layer is a component: drop one in, take one out. Nothing is hard coded."
+          size = 2
+          wrap = true
+          color = [176, 190, 220]
+        }
+      }
+      box card-3 : rect id "card-3" uuid "d5c9acd9-a870-47fe-a329-28ed89b59a08" {
+        grow = 1
+        radius = 18
+        fill = [14, 20, 40, 190]
+        box border : map id "card-3.border" uuid "07133d61-c38e-452c-8c57-f092a625d6f7" {
+          width = 1
+          color = [110, 140, 210, 120]
+        }
+        box layout : map id "card-3.layout" uuid "e52398c3-cae9-4ddb-b05b-9dcc467f042c" {
+          dir = "col"
+          pad = 20
+          gap = 10
+          align = "stretch"
+        }
+        box card-3-head : text id "card-3-head" uuid "532c1af8-9ece-44fa-a33a-ddd69b0bb8d5" {
+          h = "auto"
+          text = "Open"
+          size = 3
+          color = [236, 208, 140]
+        }
+        box card-3-body : text id "card-3-body" uuid "4079f238-5b45-4969-ade0-2d47df36df07" {
+          h = "auto"
+          text = "Hooks connect anything. People and agents take the same road in."
+          size = 2
+          wrap = true
+          color = [176, 190, 220]
+        }
+      }
+    }
+    box space-bottom : group id "space-bottom" uuid "60786869-7d5e-4e12-82c0-f8c674d9f574" {
+      grow = 1
+    }
+    box actions : group id "actions" uuid "94c0ac30-b092-4370-a1ae-281fb1bbce1b" {
+      h = 56
+      box layout : map id "actions.layout" uuid "83f609ec-e1e7-4613-b584-1a6488a0650a" {
+        dir = "row"
+        gap = 16
+        align = "stretch"
+      }
+      box actions-left : group id "actions-left" uuid "2f677fe8-c16b-409f-abf1-33e2c0baf831" {
+        grow = 1
+      }
+      box begin : button id "begin" uuid "a90c48ba-b397-4396-995c-1ab1d1022632" {
+        w = 200
+        label = "Begin"
+        on = "refresh"
+        size = 3
+        radius = 28
+        fill = [40, 64, 120, 220]
+        color = [250, 232, 180]
+        hover_fill = [60, 90, 160, 240]
+        box border : map id "begin.border" uuid "3a5b1045-55e9-40b3-9d4f-8ec7aea52c94" {
+          width = 1
+          color = [236, 208, 140, 200]
+        }
+      }
+      box actions-right : group id "actions-right" uuid "14830cad-a830-47ae-95fb-9c99e88b10f9" {
+        grow = 1
+      }
+    }
+  }
+}

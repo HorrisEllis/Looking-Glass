@@ -1,0 +1,102 @@
+// egx/components/particles.eg — a living background: points of light drifting behind the UI, twinkling, their colour reacting to the pointer
+// (near it they brighten, grow and turn toward its hue), and a soft light that follows the pointer (SPEC §2.6, "Alive": "light that follows
+// the cursor"). Drawn under the scene's elements, over its background (the under hook); it asks for frames while it is alive (the frames
+// hook), so the shell keeps its tick quick only because a layer said so. Stateless: each frame is worked out from the time and the pointer
+// alone, so the same moment always draws the same picture. Disposable: delete this file and compose, and nothing names it.
+// James Brooks, 2026-12-05: "also like particles ... or idearium, or eravos canvas. reactive colors. lots of layers and dynamic canvas
+// components. but this will replace that." Its first look is Nexus's own: the home screen's particle void (lib/ui/home/areas/void.js, four
+// hues 195, 145, 260, 210, drifting, breathing), now a disposable EGX layer.
+
+box particles : component id "egx.component.particles" uuid "5d9eade6-d2e0-480e-8e05-cfdc1913125d" {
+  layer = 5
+  hooks = ["under", "frames"]
+  does = "points of light drifting behind the UI, their colour reacting to the pointer, and a light that follows it"
+  count = 140
+  speed = 14
+  hues = [195, 145, 260, 210]
+  react = 170
+  react_hue = 45
+  light = true
+  light_hue = 200
+  frame_ms = 33
+  alive = true
+  box code : code id "egx.component.particles.code" uuid "587540a8-c2a7-4052-8725-23c24d1b8e01" {
+    use "../core/items.eg" as itm
+    use "../core/hue.eg" as hu
+
+    let M = 2147483647
+
+    /** a whole number from i and k, the same every time (Park and Miller's generator, stirred three times) */
+    fn rand(i, k) {
+      var x = (i * 7919 + k * 104729 + 1) % M
+      for n in 0..3 { x = (x * 16807) % M }
+      return x
+    }
+
+    fn wrap(v, n) {
+      var r = v % n
+      if r < 0 { r += n }
+      return r
+    }
+
+    /** a round point of light: a rect with its corners all the way round */
+    fn dot(id, cx, cy, r, c, a) {
+      var d = itm.box(id, cx - r, cy - r, 2 * r, 2 * r, c, a)
+      d.radius = r
+      return d
+    }
+
+    fn time_of(view) {
+      if has(view, "t") { return view.t }
+      return 0
+    }
+
+    /** hook under: the light at the pointer, then every point where it is at this moment */
+    fn under(items, view, conf) {
+      var out = []
+      let t = time_of(view)
+      let near = view.px >= 0 and view.py >= 0
+      if conf.light and near {
+        let rings = [[260, 3], [220, 3], [185, 4], [150, 4], [120, 5], [92, 5], [66, 6], [42, 7]]   // many faint steps: a soft light
+        for i, rg in rings { out = push(out, dot("egx-light-" + str(i), view.px, view.py, rg[0], hu.rgb(conf.light_hue, 80, 60), rg[1])) }
+      }
+      let r2 = conf.react * conf.react
+      for i in 0..conf.count {
+        let x0 = rand(i, 1) % max(view.w, 1)
+        let y0 = rand(i, 2) % max(view.h, 1)
+        let vx = rand(i, 3) % (2 * conf.speed + 1) - conf.speed
+        let vy = rand(i, 4) % (2 * conf.speed + 1) - conf.speed
+        let x = wrap(x0 + idiv(vx * t, 1000), max(view.w, 1))
+        let y = wrap(y0 + idiv(vy * t, 1000), max(view.h, 1))
+        let v = wrap(t + rand(i, 5) % 3000, 3000)               // breathing: a triangle over three seconds
+        var tri = v
+        if v > 1500 { tri = 3000 - v }
+        var a = 50 + idiv(tri * 110, 1500)
+        var r = 1 + rand(i, 6) % 3
+        var h = conf.hues[rand(i, 7) % len(conf.hues)]
+        var l = 65
+        if near {
+          let dx = x - view.px
+          let dy = y - view.py
+          let d2 = dx * dx + dy * dy
+          if d2 < r2 {
+            let k = 1000 - idiv(d2 * 1000, r2)                  // 1000 at the pointer, 0 at the edge of its reach
+            a = min(255, a + idiv(k * 190, 1000))
+            r = r + idiv(k * 2, 1000)
+            let turn = wrap(conf.react_hue - h + 540, 360) - 180   // the short way round the hue circle
+            h = h + idiv(turn * k, 1000)
+            l = l + idiv(k * 15, 1000)
+          }
+        }
+        out = push(out, dot("egx-particle-" + str(i), x, y, r, hu.rgb(h, 70, l), a))
+      }
+      return out
+    }
+
+    /** hook frames: while alive, a frame every frame_ms */
+    fn frames(view, conf) {
+      if conf.alive { return conf.frame_ms }
+      return null
+    }
+  }
+}

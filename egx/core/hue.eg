@@ -1,0 +1,26 @@
+// egx/core/hue.eg — colour by hue, saturation and lightness, in whole numbers (h 0..359, s and l 0..100), for colours that move (the
+// particles' reactive colour). Native subset: yes. His, 2026-12-05: "reactive colors."
+
+fn ch(p, q, t0) {
+  var t = t0
+  if t < 0 { t += 360 }
+  if t >= 360 { t -= 360 }
+  if t < 60 { return p + idiv((q - p) * t, 60) }
+  if t < 180 { return q }
+  if t < 240 { return p + idiv((q - p) * (240 - t), 60) }
+  return p
+}
+
+/** 0xRRGGBB of hue h (any whole number, wrapped), saturation s, lightness l */
+fn rgb(h0, s, l) {
+  var h = h0 % 360
+  if h < 0 { h += 360 }
+  // in thousandths: q is the high channel, p the low
+  var q = 0
+  if l < 50 { q = idiv(l * (100 + s) * 10, 100) } else { q = (l + s) * 10 - idiv(l * s * 10, 100) }
+  let p = 2 * l * 10 - q
+  let r = idiv(ch(p, q, h + 120) * 255 + 500, 1000)
+  let g = idiv(ch(p, q, h) * 255 + 500, 1000)
+  let b = idiv(ch(p, q, h - 120) * 255 + 500, 1000)
+  return (r << 16) | (g << 8) | b
+}

@@ -29,7 +29,7 @@ let ELEMENT_KEYS = ["id", "type", "x", "y", "w", "h", "grow", "opacity", "layout
   "text", "color", "size", "center", "label", "on", "confirm", "hover_fill", "each", "row", "when", "wrap", "line", "end", "name",
   "placeholder", "from", "upper"]
 let GROUP_REFUSED = ["radius", "fill", "border", "shadow", "opacity"]
-let SCENE_KEYS = ["egx", "size", "background", "vars", "root", "sources"]
+let SCENE_KEYS = ["egx", "size", "background", "vars", "root", "sources", "font"]   // font: a face in fonts/, by its file's name (2026-12-05)
 let TEXT_ONLY = ["text", "center", "wrap", "line", "end"]
 let BUTTON_ONLY = ["label", "confirm", "hover_fill"]
 let INPUT_ONLY = ["name", "placeholder"]
@@ -260,6 +260,9 @@ fn ids_of(el) {
 fn validate(scene) {
   if type_of(scene) != "map" { return ["scene: a map"] }
   var errs = unknown_keys(scene, SCENE_KEYS, "scene")
+  if has(scene, "font") and (type_of(scene.font) != "string" or len(scene.font) == 0 or find_text(scene.font, "/") >= 0 or find_text(scene.font, "\\") >= 0) {
+    errs = errs + ["scene.font: a face's name in fonts/ (its file's name without .ttf), got {repr(scene.font)}"]
+  }
   if not has(scene, "egx") { errs = errs + ["scene: missing \"egx\" (the format number, 1)"] }
   else if scene.egx != 1 { errs = errs + ["scene.egx: this build reads format 1, got {repr(scene.egx)}"] }
   if not has(scene, "size") or type_of(scene.size) != "map" { errs = errs + ["scene.size: a map with w, h"] }
@@ -823,7 +826,13 @@ fn place(el, x, y, w, h, vars, path) {
   if not exists(el) { return null }
   if el.type == "rect" { put_item(make_item(el, x, y, w, h, vars, path)) }
   else if el.type == "text" {
-    let sz = text_size(el, vars, path)
+    var sz = text_size(el, vars, path)
+    // F2 (2026-12-05, found by the design test: the title cut to "EmergentG.." on a narrow page): a line that does not fit its box steps down
+    // in size until it does (to size 1), before anything is cut. Its size is preferred, never fixed.
+    if not (has(el, "wrap") and el.wrap) {
+      let s0 = cased(el, tx.plain(bind(el.text)))
+      while sz > 1 and tx.width(s0, sz) > w { sz = sz - 1 }
+    }
     var lines = null
     if has(el, "wrap") and el.wrap { lines = text_lines(el, w, vars, path) }
     put_item({ type: "text", id: el.id + row_suffix(), x: x, y: y, w: w, h: h, text: cased(el, tx.plain(bind(el.text))), c: text_color(el, vars, path),

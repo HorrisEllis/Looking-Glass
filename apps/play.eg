@@ -165,11 +165,14 @@ fn draw(st0) {
   st = g.st
   // SPEC §2.4: the scene is a layer with its own surface; while what it draws is the same (only the layers over it changed), its kept
   // pixels are put back instead of drawing it again
-  let key = json([surface.width(), surface.height(), scene.background, g.items])
+  // what lives behind the elements (the under hook: particles, light), then the elements; the scene and what is under it are one surface
+  let under = parts.under(g.items, view_of(st, surface.width(), surface.height()))
+  let key = json([surface.width(), surface.height(), scene.background, under, g.items])
   if not ly.reuse("scene", key) {
-    rn.paint(scene, {}, g.items)
+    rn.paint(scene, {}, under + g.items)
     ly.keep("scene", key)
   }
+  st = paced(st)
   if st.build and st.sel != "" { outline(items, st.sel) }
   if st.build and st.drag != null { ghost(st.drag) }
   rs.draw_all(parts.over(items, view_of(st, surface.width(), surface.height())))   // the components' layers, over the scene
@@ -188,18 +191,29 @@ fn glide(st0, items) {
   if st.motion > 0 and st.drag == null and st.drawn != null and st.drawn_wh == wh and mo.differs(st.drawn, items) {
     st.glide_from = st.drawn
     st.glide_at = now_ms()
-    surface.rate(16)
   }
   if st.glide_from != null {
     let t = idiv((now_ms() - st.glide_at) * 1000, st.motion)
-    if t >= 1000 {
-      st.glide_from = null
-      surface.rate(250)
-    } else { out = mo.between(st.glide_from, items, t) }
+    if t >= 1000 { st.glide_from = null } else { out = mo.between(st.glide_from, items, t) }
   }
   st.drawn = mo.rects(out)
   st.drawn_wh = wh
   return { st: st, items: out }
+}
+
+/** the motion budget (SPEC §2.6): the tick is quick only while something moves, a glide (16 ms) or a layer that asked through the frames hook;
+ *  otherwise four times a second. Set only when it changes. */
+fn paced(st0) {
+  var st = st0
+  var want = 250
+  let asked = parts.frames(view_of(st, surface.width(), surface.height()))
+  if asked != null { want = max(10, asked) }
+  if st.glide_from != null { want = 16 }
+  if want != st.rate {
+    surface.rate(want)
+    st.rate = want
+  }
+  return st
 }
 
 /** the selected element's edge, 2 px, over everything (each of a list's rows that it is) */
@@ -405,7 +419,7 @@ fn ev_of(e, px, py) {
   return o
 }
 
-fn view_of(st, w, h) = { w: w, h: h, px: st.px, py: st.py, sel: st.sel, build: st.build, overlay: st.overlay }
+fn view_of(st, w, h) = { w: w, h: h, px: st.px, py: st.py, sel: st.sel, build: st.build, overlay: st.overlay, t: now_ms() }
 
 /** IF1: target n of the frame acted on as a click would act on it (his, 2026-12-05: "i want a 3b model being able to navigate the ui");
     with text, typed into the input first and Enter pressed. A covered or missing target is refused, named. */
@@ -508,17 +522,21 @@ if not first.ok {
 }
 // the typeface (2026-12-02, his "It needs to look at good as it was" · "Use the same as the other?"): Space Grotesk, as COS's Electron screens;
 // loaded and its glyphs drawn before the gate, so they outlive every pass. --pixel keeps the 5 x 8 bitmap font.
+// 2026-12-05 (his: "the font dude its not minecraft. like able. like beautiful font. like fantasty font."): the scene names its face
+// (font = "Cinzel"); a face is a .ttf file in fonts/, so adding one is adding a file. Without a name, Space Grotesk.
 if not pixel_font {
-  var fp = "fonts/SpaceGrotesk-Regular.ttf"
-  if not path_exists(fp) { fp = "../fonts/SpaceGrotesk-Regular.ttf" }
-  if path_exists(fp) { tx.use_font(fp) }
+  var face = "SpaceGrotesk-Regular"
+  if has(first.scene, "font") { face = first.scene.font }
+  var fp = "fonts/" + face + ".ttf"
+  if not path_exists(fp) { fp = "../fonts/" + face + ".ttf" }
+  if path_exists(fp) { tx.use_font(fp) } else { eprint("egx-play: no face " + face + " in fonts/; the bitmap font is used") }
 }
 // the gate's mark is taken before the state it hands on is made: state made before the mark and changed in a pass would keep
 // pointing at what the pass made after region_end freed it (2026-12-02: the chat window died on a typed key, "a map key must be a string")
 let gate = region_begin()
 var st = { scene: first.scene, text: first.text, data: {}, vals: { status: "" }, hover: "", confirm: "", scroll: {}, ticks: 0, pending: [],
   build: building, boxes: first.boxes, sel: sel0, path: path, drag: null, pick: -1, pick_sel: "", px: px0, py: py0, overlay: overlay,
-  motion: motion, drawn: null, drawn_wh: "", glide_from: null, glide_at: 0, slow_at: 0 }
+  motion: motion, drawn: null, drawn_wh: "", glide_from: null, glide_at: 0, slow_at: 0, rate: 250 }
 st.vals[bd.INPUT] = ""
 st = read_all(st)
 if st.vals.status == "" { st.vals.status = "playing " + path }
@@ -556,7 +574,9 @@ if field_map {                                                     // IF1: the i
 if len(ops) > 0 and shot == "" and not building { exit(0) }      // edits only: done, the file is saved
 if shot != "" {
   sc.set_ctx(ctx_of(st))
-  let items = rn.render(shown(st, win_w, st.scene.size.h), {})
+  let sh = shown(st, win_w, st.scene.size.h)
+  let items = sc.flatten(sh, {})
+  rn.paint(sh, {}, parts.under(items, view_of(st, win_w, st.scene.size.h)) + items)   // what lives behind the elements, then them
   if st.build and st.sel != "" { outline(items, st.sel) }
   rs.draw_all(parts.over(items, view_of(st, win_w, st.scene.size.h)))
   write_bytes(shot, bmp.encode())
@@ -580,7 +600,7 @@ while open {
   if what == "close" {
     open = false
   } else if what == "tick" {
-    if st.glide_from != null { redraw = true }                     // gliding: the next frame
+    if st.glide_from != null or st.rate < 250 { redraw = true }     // gliding, or a layer alive (the frames hook): the next frame
    if now_ms() - st.slow_at >= 240 {                                // what follows keeps its pace of four times a second, however fast the tick
     st.slow_at = now_ms()
     st.ticks = st.ticks + 1

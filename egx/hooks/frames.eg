@@ -1,0 +1,11 @@
+// egx/hooks/frames.eg — a hook: a point where the shell and its components connect. Data: the composer (egx/shell/compose.eg) writes the
+// shell's frames() from this file, calling every component that answers it. Add a hook by adding a file here (or a hook box inside a
+// component); delete one and nothing names it. James Brooks, 2026-12-05: "remember none of is this is close boxes. like we need hooks to
+// connect things. open ended." · "also like particles ... reactive colors. lots of layers and dynamic canvas components."
+
+box frames : hook id "egx.hook.frames" uuid "d03a99ec-0ea8-4a88-bed9-df00127a1c93" {
+  args = ["view"]
+  combine = "first"
+  order = "down"
+  about = "the milliseconds between frames a layer wants while it is alive (the highest layer that answers sets it), or null when none needs frames: the motion budget asks before it lets the tick slow"
+}
