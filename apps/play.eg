@@ -429,6 +429,12 @@ fn act(st, it) {
     else { s.vals.status = w[2] + ": answered " + str(r.status) + " " + slice(r.body, 0, 60) }
     return read_source(s, w[1])
   }
+  // the scene's own code (component boxes in the same .eg, composed in) answers what the player does not do (the act hook, 2026-12-05)
+  if len(parts.answered("act")) > 0 {
+    let v = parts.act(s.vals, it.on, view_of(s, s.scene.size.w, s.scene.size.h))
+    if v != null { s.vals = v }
+    return s
+  }
   s.vals.status = "no such action: " + it.on
   return s
 }
@@ -564,6 +570,17 @@ if path == "" and len(builtin.SCENE) > 0 {
 }
 if not first.ok { hold(first.why) }
 step("scene read: " + path)
+// a scene that carries its own code (component boxes beside it) needs that code built into this player: when it is not, the scene still
+// plays and the gap is said, never silent (P2): opened through Nexus, the scene kind builds a player with it
+var unbuilt = []
+for n in sf.code_names(first.boxes) {
+  var hasit = false
+  for m in parts.names() { if m == n { hasit = true } }
+  if not hasit { unbuilt = push(unbuilt, n) }
+}
+if len(unbuilt) > 0 {
+  led.entry(LEDGER, "gap", { type: "structural", message: path + " carries code this player was not built with: " + join(unbuilt, ", "), pressure: 0.5, from: "egx-play" })
+}
 // the typeface (2026-12-02, his "It needs to look at good as it was" · "Use the same as the other?"): Space Grotesk, as COS's Electron screens;
 // loaded and its glyphs drawn before the gate, so they outlive every pass. --pixel keeps the 5 x 8 bitmap font.
 // 2026-12-05 (his: "the font dude its not minecraft. like able. like beautiful font. like fantasty font."): the scene names its face
@@ -594,8 +611,11 @@ var st = { scene: first.scene, text: first.text, layers: ly.fresh(), data: {}, v
   build: building, boxes: first.boxes, sel: sel0, path: path, drag: null, pick: -1, pick_sel: "", px: px0, py: py0, overlay: overlay,
   motion: motion, drawn: null, drawn_wh: "", glide_from: null, glide_at: 0, slow_at: 0, rate: 250 }
 st.vals[bd.INPUT] = ""
+// the scene's variables are its starting values: a text shows them ("{count}") and its own code changes them (the act hook)
+if has(st.scene, "vars") { for k in keys(st.scene.vars) { if not has(st.vals, k) { st.vals[k] = st.scene.vars[k] } } }
 st = read_all(st)
 if st.vals.status == "" { st.vals.status = "playing " + path }
+if len(unbuilt) > 0 { st.vals.status = "this player was not built with the scene's code (" + join(unbuilt, ", ") + "): open it through Nexus to build it in" }
 if building and st.vals.status == "playing " + path { st.vals.status = "building " + path }
 for op in ops {
   if op[0] == "--set" {

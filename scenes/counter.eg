@@ -1,0 +1,112 @@
+// counter.eg — one .eg that is both the screen and the code behind it (his, 2026-12-05: "think of having the same .eg for everything, could
+// have a ui file showing graphics while being the backend file runnning in the same eg" · "dead simple ui editing"). The scene box is what is
+// drawn; the component box after it is its code: it answers the act hook, so the buttons' actions (count up, count down, reset) are done by
+// this file, not by the player. Edit the screen in the builder; edit the code in the code box. Opened through Nexus, the scene kind builds
+// a player with this code in it.
+
+box counter : scene id "counter" uuid "c4a1e9d2-5b37-4f08-a6e1-93d2b8c70f51" {
+  egx = 1
+  w = 480
+  h = 320
+  background = [8, 10, 24]
+  font = "Cinzel"
+  box vars : map id "counter.vars" uuid "0e6b2f41-8c7d-4a95-b3e2-71f9d0a4c6b8" {
+    count = 0
+  }
+  box root : group id "root" uuid "6f3d8a20-1c94-4e7b-9a5f-d28e04b1c7a3" {
+    box layout : map id "root.layout" uuid "a8e2c5f0-4b16-4d93-8e7a-3c91f6b0d2e4" {
+      dir = "col"
+      pad = 32
+      gap = 18
+      align = "stretch"
+    }
+    box title : text id "title" uuid "d1b7e4a9-62c0-4f38-9e5d-0a4c8b3f71e6" {
+      h = "auto"
+      text = "One file: the screen and its code"
+      size = 2
+      center = true
+      color = [160, 182, 236]
+    }
+    box number : text id "number" uuid "3c9f0e5b-a71d-4e26-b84f-6d2a1c0e9b57" {
+      h = "auto"
+      text = "{count}"
+      size = 8
+      center = true
+      color = [236, 208, 140]
+    }
+    box buttons : group id "buttons" uuid "9b4e1d7c-3f2a-4c80-a6e9-15d0b8f3c2a4" {
+      h = "auto"
+      box layout : map id "buttons.layout" uuid "52f8a3c1-0e9d-4b74-91a6-c7e3d0f24b8e" {
+        dir = "row"
+        gap = 14
+        align = "center"
+      }
+      box down : button id "down" uuid "e7a0c3f9-2d51-4b68-8f1e-4c9b2a7d0e35" {
+        h = 48
+        grow = 1
+        radius = 10
+        fill = [30, 40, 90]
+        hover_fill = [48, 64, 140]
+        label = "-"
+        size = 3
+        color = [236, 238, 255]
+        on = "count down"
+      }
+      box reset : button id "reset" uuid "1a6d9f2e-c84b-4e07-b3a5-8f0e2d6c4b91" {
+        h = 48
+        grow = 1
+        radius = 10
+        fill = [40, 40, 64]
+        hover_fill = [60, 60, 96]
+        label = "Reset"
+        size = 2
+        color = [208, 212, 240]
+        on = "reset"
+      }
+      box up : button id "up" uuid "4f2c8e6a-b097-4d31-a5e8-0c7f3b1d9a26" {
+        h = 48
+        grow = 1
+        radius = 10
+        fill = [30, 40, 90]
+        hover_fill = [48, 64, 140]
+        label = "+"
+        size = 3
+        color = [236, 238, 255]
+        on = "count up"
+      }
+    }
+    box status : text id "status" uuid "8d0b5a3f-e2c7-4f19-9b64-a1e7c3d0f852" {
+      h = "auto"
+      text = "{status}"
+      size = 1
+      center = true
+      color = [138, 140, 170]
+    }
+  }
+}
+
+box counter-code : component id "counter.code" uuid "b3e7d1a0-9c52-4f86-8a2d-6e0f4c1b7d93" {
+  layer = 1
+  hooks = ["act"]
+  does = "the counter's code: count up, count down and reset change count, the value the number shows"
+  step = 1
+
+  box code : code id "counter.code.code" uuid "f05c2a9e-7d18-4b3e-a6c4-2e9b0d7f1a58" {
+    /** an action from one of the scene's buttons, with the values it shows: the values back, changed when the action is this code's */
+    fn act(vals, action, view, conf) {
+      var v = clone(vals)
+      let n = get(v, "count", 0)
+      if action == "count up" {
+        v.count = n + conf.step
+      } else if action == "count down" {
+        v.count = n - conf.step
+      } else if action == "reset" {
+        v.count = 0
+      } else {
+        return vals
+      }
+      v.status = action + ": " + str(v.count)
+      return v
+    }
+  }
+}

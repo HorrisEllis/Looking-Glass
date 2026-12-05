@@ -270,3 +270,16 @@ box l-083-2026-12-05-enforced-in-emerge : section id "egx.ledger.l-083" uuid "9d
   module variable reaches and what values made before the mark were given in the pass, so a value kept anywhere is never freed under it
   (the class of L-045 and L-082, closed in the language, not by each program). bin/egx.exe rebuilt with it.
 }
+
+box l-084-2026-12-05-one-eg-the-screen-and-its-code : section id "egx.ledger.l-084" uuid "2c7e9a41-5d3b-4f86-b0e2-9a4d1c8f6e37" {
+  ## L-084 — 2026-12-05 — one .eg: the screen and the code behind it
+  His words: "think of having the same .eg for everything, could have a ui file showing graphics while being the backend file runnning in the
+  same eg… dead simple ui editing." Built on what was there, nothing new named: a scene file may carry component boxes after its scene box
+  (egx/host/scenefile.eg reads them as its code); compose takes the scene as a fourth argument and builds them in; a new hook file,
+  egx/hooks/act.eg, hands a button's action the player does not do itself to the components, highest first, with the values the scene shows;
+  the scene's vars are its starting values. A player not built with a scene's code still plays it, says so on its status line and writes a gap
+  to egx.ledger (P2). scenes/counter.eg is the example; tests/own_code.eg 11 checks; every other test unchanged (core 93, interaction 13,
+  layers 9, builtin 9, components 33, fluid 523/0, builder 33, morph 10, motion 18, design 12, agent 16). Nexus 0.60.718: the component kind
+  and the scene kind building a scene's own code into its player. bin/egx.exe rebuilt (no scene's code in it; Nexus builds one per scene).
+  Not checked: a window on Windows (Wine here crashes).
+}

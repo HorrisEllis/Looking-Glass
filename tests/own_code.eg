@@ -1,0 +1,42 @@
+// tests/own_code.eg — one .eg that is the screen and its code (his, 2026-12-05: "think of having the same .eg for everything, could have a ui
+// file showing graphics while being the backend file runnning in the same eg"). Run from the repository's root after
+// compose egx/components build egx/hooks scenes/counter.eg. Writes build/counter.bmp, the frame after two clicks on +, to be looked at.
+use "../build/components.eg" as parts
+use "../egx/host/scenefile.eg" as sf
+use "../egx/core/scene.eg" as sc
+use "../egx/core/render.eg" as rn
+use "../egx/core/bmp.eg" as bmp
+use "<emerge>/box.eg" as box
+
+var passed = 0
+fn check_eq(name, got, want) {
+  if got != want { raise("FAILED {name}: got {repr(got)}, wanted {repr(want)}") }
+  passed += 1
+}
+
+let text = read_file("scenes/counter.eg")
+let r = sf.parse(text)
+if not r.ok { print(r.why) }
+check_eq("O-01 a scene with its code beside it parses", r.ok, true)
+check_eq("O-01 its code is named", sf.code_names(r.boxes), ["counter-code"])
+check_eq("O-02 the code is built into the player", parts.answered("act"), ["counter-code"])
+let view = { w: 480, h: 320, px: -1, py: -1, sel: "", build: false, overlay: false, t: 0 }
+var vals = { status: "", count: r.scene.vars.count }
+vals = parts.act(vals, "count up", view)
+vals = parts.act(vals, "count up", view)
+check_eq("O-03 the scene's own code answers its buttons", vals.count, 2)
+check_eq("O-03 and says so on the status line", vals.status, "count up: 2")
+check_eq("O-04 an action that is not its own comes back unchanged", parts.act(vals, "fly", view), vals)
+check_eq("O-04 reset", parts.act(vals, "reset", view).count, 0)
+check_eq("O-05 written back, the file keeps its code, byte for byte in the code box", sf.parse(box.write(r.boxes)).ok, true)
+let again = box.parse(box.write(r.boxes), ["code"])
+check_eq("O-05 the code box's text survives a write", again.boxes[1].boxes[0].text, box.parse(text, ["code"]).boxes[1].boxes[0].text)
+let two = sf.parse("box a : scene id \"a\" uuid \"1\" \{\n  egx = 1\n  w = 10\n  h = 10\n  box root : group id \"root\" uuid \"2\" \{\n  \}\n\}\n\nbox b : schema id \"b\" uuid \"3\" \{\n\}\n")
+check_eq("O-06 beside its scene a file holds only components", two.ok, false)
+sc.set_ctx({ data: {}, vals: vals, hover: "", confirm: "", scroll: {} })
+let items = rn.render(r.scene, {})
+var shows = false
+for it in items { if get(it, "text", "") == "2" { shows = true } }
+check_eq("O-07 the number drawn is the code's", shows, true)
+write_bytes("build/counter.bmp", bmp.encode())
+print("checks passed:", passed)

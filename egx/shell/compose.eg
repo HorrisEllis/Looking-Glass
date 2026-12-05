@@ -7,7 +7,8 @@
 // shell and the rest are drag and drop, can be removed or added." · "like layers are completely disposable." · "remember none of is this is
 // close boxes. like we need hooks to connect things. open ended." The pattern is Emerge's kinds
 // (emerge.adaptive.spec AD14, AD9): native Emerge cannot load code while it runs, so a shell is composed when it is built.
-// Run from the repository's root: compose [components dir] [out dir] [hooks dir]   (egx/components, build, egx/hooks). Native subset: yes.
+// Run from the repository's root: compose [components dir] [out dir] [hooks dir] [scene]   (egx/components, build, egx/hooks, none).
+// A scene given: the component boxes it carries beside its scene box are composed too (its own code, in the same .eg). Native subset: yes.
 use "<emerge>/box.eg" as box
 
 fn ends(s, p) = len(s) >= len(p) and slice(s, len(s) - len(p), len(s)) == p
@@ -53,12 +54,13 @@ fn hook_why(h, schema) {
 }
 
 /** the hooks: every file in hdir, then every hook box a component carries. { known: name → { name, args, combine, order, from }, skipped } */
-fn hooks_found(hdir, cdir, schema) {
+fn hooks_found(hdir, cdir, schema, scene) {
   var known = {}
   var skipped = []
   var files = []
   if path_exists(hdir) { for n in list_dir(hdir) { if ends(n, ".eg") { files = push(files, hdir + "/" + n) } } }
   for n in list_dir(cdir) { if ends(n, ".eg") and n != "schema.eg" { files = push(files, cdir + "/" + n) } }
+  if scene != "" and path_exists(scene) { files = push(files, scene) }
   for f in files {
     let p = box.parse(read_file(f), [schema.code_kind])
     if p.ok {
@@ -101,8 +103,37 @@ fn pointed(text, dir, out) {
   return replace(replace(text, "use \"./", "use \"" + up + dir + "/"), "use \"../", "use \"" + up + parent + "/")
 }
 
-/** the components found, in layer order (then by name): [{ name, layer, hooks, conf_lines, code }] and what was skipped */
-fn found(dir, schema, known) {
+/** a component box as compose writes it: { name, layer, hooks, conf, code } */
+fn entry(b, schema) {
+  var conf = []
+  for k in b.order {
+    if k != "hooks" and k != "does" { conf = push(conf, "  c[\"" + k + "\"] = " + box.show(b.fields[k])) }
+  }
+  return { name: b.name, layer: b.fields.layer, hooks: b.fields.hooks, conf: conf, code: code_of(b, schema.code_kind) }
+}
+
+/** the component boxes a scene file carries beside its scene box: the scene's own code, in the same .eg (his, 2026-12-05: "same .eg for
+    everything, could have a ui file showing graphics while being the backend file runnning in the same eg"). Its uses are read as a
+    component file's are (../core/… is egx/core). { ok, skipped } */
+fn of_scene(path, schema, known) {
+  var ok = []
+  var skipped = []
+  if path == "" { return { ok: ok, skipped: skipped } }
+  if not path_exists(path) { return { ok: ok, skipped: [path + ": no such scene file"] } }
+  let p = box.parse(read_file(path), [schema.code_kind])
+  if not p.ok { return { ok: ok, skipped: [path + ": " + p.why] } }
+  for b in p.boxes {
+    if b.kind == "component" {
+      let why = why_not(b, b.name, schema, known)
+      if why != null { skipped = push(skipped, path + ": " + why) } else { ok = push(ok, entry(b, schema)) }
+    }
+  }
+  return { ok: ok, skipped: skipped }
+}
+
+/** the components found, in layer order (then by name): [{ name, layer, hooks, conf_lines, code }] and what was skipped; a scene's own
+    components (scene, a path or "") join those of dir, a name taken by dir's kept and the scene's skipped */
+fn found(dir, schema, known, scene) {
   var ok = []
   var skipped = []
   for n in list_dir(dir) {
@@ -111,15 +142,15 @@ fn found(dir, schema, known) {
       let p = box.parse(read_file(dir + "/" + n), [schema.code_kind])
       var why = null
       if not p.ok { why = p.why } else if len(p.boxes) == 0 { why = "no box" } else { why = why_not(p.boxes[0], base, schema, known) }
-      if why != null { skipped = push(skipped, n + ": " + why) } else {
-        let b = p.boxes[0]
-        var conf = []
-        for k in b.order {
-          if k != "hooks" and k != "does" { conf = push(conf, "  c[\"" + k + "\"] = " + box.show(b.fields[k])) }
-        }
-        ok = push(ok, { name: b.name, layer: b.fields.layer, hooks: b.fields.hooks, conf: conf, code: code_of(b, schema.code_kind) })
-      }
+      if why != null { skipped = push(skipped, n + ": " + why) } else { ok = push(ok, entry(p.boxes[0], schema)) }
     }
+  }
+  let own = of_scene(scene, schema, known)
+  for s in own.skipped { skipped = push(skipped, s) }
+  for c in own.ok {
+    var taken = false
+    for o in ok { if o.name == c.name { taken = true } }
+    if taken { skipped = push(skipped, scene + ": component " + c.name + " is already egx/components' " + c.name + ".eg") } else { ok = push(ok, c) }
   }
   // layer order, then name: insertion, the lists are small
   var sorted = []
@@ -305,9 +336,11 @@ if not sp.ok or len(sp.boxes) == 0 {
 let schema = sp.boxes[0].fields
 var hdir = "egx/hooks"
 if len(a) > 2 { hdir = a[2] }
-let hk = hooks_found(hdir, dir, schema)
+var scene = ""                                                    // a scene whose own code (its component boxes) is built in
+if len(a) > 3 { scene = a[3] }
+let hk = hooks_found(hdir, dir, schema, scene)
 for s in hk.skipped { eprint("compose: hook skipped, " + s) }
-let f = found(dir, schema, hk.known)
+let f = found(dir, schema, hk.known, scene)
 for s in f.skipped { eprint("compose: component skipped, " + s) }
 if not path_exists(out) { make_dir(out) }
 if not path_exists(out + "/components") { make_dir(out + "/components") }

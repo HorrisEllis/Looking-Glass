@@ -1,0 +1,12 @@
+// egx/hooks/act.eg — a hook: a button's or an input's action that the player does not do itself (close, refresh, set, send, post, build-…)
+// is handed to the components, highest layer first. Each takes the values the scene shows (vals) and gives them back, changed or not; null
+// stops the chain. This is how a scene's own code answers its own buttons: the code is a component box in the same .eg as the scene.
+// James Brooks, 2026-12-05: "think of having the same .eg for everything, could have a ui file showing graphics while being the backend file
+// runnning in the same eg" · "dead simple ui editing".
+
+box act : hook id "egx.hook.act" uuid "7d1f5c2e-3a49-4b8e-9c61-2f0a8b7e4d13" {
+  args = ["vals", "action", "view"]
+  combine = "chain"
+  order = "down"
+  about = "an action no part of the player does (a button's on, an input's on), with the values the scene shows: each layer gives the values back, changed or not, or null to stop; status is the line the scene shows"
+}

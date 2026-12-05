@@ -424,3 +424,14 @@ spec:
         step becomes ours: the film is written by Emerge/EGX itself, and the film is a .eg, a media file of Emerge's AD8 (a node file whose box holds
         media, opened as its media; it may adapt while it plays). Pending, "at some point" (his); not built. Where it lands: AD8's media kinds in
         Nexus (emerge.adaptive.spec), with EGX writing the frames and drawing such a file as an element.
+    - id: addendum-2026-12-05-one-eg-screen-and-code
+      text: |2+
+        ## ADDENDUM 2026-12-05 (Nexus 0.60.718) — one .eg: the screen and the code behind it
+        His words, 2026-12-05: "think of having the same .eg for everything, could have a ui file showing graphics while being the backend file
+        runnning in the same eg… dead simple ui editing."
+        A scene file's first box is its scene; after it stand only component boxes, the scene's own code, each answering EGX's hooks as any
+        component does. The act hook (egx/hooks/act.eg) is where a scene's code meets its buttons: an action the player does not do itself goes
+        to the components, highest layer first, with the values the scene shows, and comes back changed or not. Native Emerge cannot load code
+        while it runs, so the code is built in when the player is built: Nexus's scene kind passes the scene to compose and keys the player by
+        that code (one player per distinct code; a scene with none shares the plain one). Example: scenes/counter.eg; test: tests/own_code.eg.
+        Next on this line: the builder showing and editing the code box beside the screen.

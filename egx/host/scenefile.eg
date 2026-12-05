@@ -10,6 +10,7 @@
 // Native subset: yes.
 //   read_text(path)  → the file's text, or null when there is none
 //   parse(text)      → { ok, scene, boxes, why }    ok only for a scene scene.validate finds no problem in
+//   code_names(boxes) → the component boxes beside the scene (its own code, the same .eg; 2026-12-05)
 //   load(path)       → { ok, scene, boxes, why, text }
 //   scene_of(top)    → the scene map scene.eg draws, from the top box
 use "../core/scene.eg" as sc
@@ -52,11 +53,28 @@ fn scene_of(top) {
   return s
 }
 
+/** the names of the component boxes a scene file carries beside its scene: the scene's own code (compose builds it in) */
+fn code_names(boxes) {
+  var ns = []
+  for b in boxes { if b.kind == "component" { ns = push(ns, b.name) } }
+  return ns
+}
+
 fn parse(text) {
-  let r = box.parse(text, [])
+  let r = box.parse(text, ["code"])                               // a component's code box keeps its text verbatim
   if not r.ok { return { ok: false, scene: null, boxes: [], why: "the scene file: " + r.why } }
-  if len(r.boxes) != 1 or r.boxes[0].kind != "scene" { return { ok: false, scene: null, boxes: r.boxes, why: "a scene file holds one box of kind scene" } }
-  let s = scene_of(r.boxes[0])
+  var top = null
+  var scenes = 0
+  var others = []
+  for b in r.boxes {
+    if b.kind == "scene" {
+      scenes = scenes + 1
+      top = b
+    } else if b.kind != "component" { others = push(others, b.name + " (" + b.kind + ")") }
+  }
+  if scenes != 1 or r.boxes[0].kind != "scene" { return { ok: false, scene: null, boxes: r.boxes, why: "a scene file holds one box of kind scene, first (and, after it, the component boxes that are its code)" } }
+  if len(others) > 0 { return { ok: false, scene: null, boxes: r.boxes, why: "beside its scene a scene file holds only component boxes, not " + join(others, ", ") } }
+  let s = scene_of(top)
   if not has(s, "root") { return { ok: false, scene: null, boxes: r.boxes, why: "the scene box holds no element (its root)" } }
   let errs = sc.validate(s)
   if len(errs) > 0 { return { ok: false, scene: null, boxes: r.boxes, why: join(map(errs, fn(x) = str(x)), "; ") } }
