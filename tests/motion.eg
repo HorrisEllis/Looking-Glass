@@ -34,7 +34,8 @@ check_eq("M-02 its size glides too", mid.w < 100 and mid.w > 50, true)
 check_eq("M-02 at the end it is where it is", mo.between(from, b, 1000)[0].x, 200)
 check_eq("M-02 the words glide with it", mo.between(from, b, 500)[1].x > 100, true)
 let c = [{ id: "new", type: "rect", x: 7, y: 7, w: 7, h: 7 }]
-check_eq("M-02 a new item is drawn where it is", mo.between(from, c, 300)[0].x, 7)
+check_eq("M-02 a new item is drawn where it is", mo.between(from, c, 300)[2].x, 7)
+check_eq("M-02 the gone ones fade out first, under it", mo.between(from, c, 300)[0].id, "b")
 
 // M-03: interrupted: a new change mid-glide starts from where things are drawn
 let now = mo.rects(mo.between(from, b, 500))
@@ -52,8 +53,13 @@ s2.root.layout.pad = 40
 let i2 = sc.flatten(s2, {})
 let r1 = mo.rects(i1)
 check_eq("M-04 the edit moved things", mo.differs(r1, i2), true)
-check_eq("M-04 at 0: the old frame", mo.rects(mo.between(r1, i2, 0)), r1)
-check_eq("M-04 at 1000: the new frame", mo.rects(mo.between(r1, i2, 1000)), mo.rects(i2))
+fn geo(items) {
+  var g = []
+  for it in items { g = push(g, [it.id, it.x, it.y, it.w, it.h]) }
+  return g
+}
+check_eq("M-04 at 0: the old frame", geo(mo.between(r1, i2, 0)), geo(i1))
+check_eq("M-04 at 1000: the new frame", geo(mo.between(r1, i2, 1000)), geo(i2))
 rn.paint(s2, {}, mo.between(r1, i2, 500))
 write_bytes("build/motion-mid.bmp", bmp.encode())
 

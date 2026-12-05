@@ -45,7 +45,11 @@ fn width(s, scale) {
 }
 
 /** s drawn with its top-left at (x, y) in colour c (0xRRGGBB); clipped to the framebuffer */
-fn draw(x, y, s, c, scale) {
+fn draw(x, y, s, c, scale) = draw_a(x, y, s, c, scale, 255)
+
+/** as draw, at alpha a (0..255): words fading in or out (motion.eg's morphs, 2026-12-05) */
+fn draw_a(x, y, s, c, scale, a) {
+  if a <= 0 { return null }
   if face == null { return draw_bitmap(x, y, s, c, scale) }
   let base = y + floor(6.5 * scale + 0.5)                      // the baseline where the bitmap font's caps end, so boxes stay as laid out
   var pen = x
@@ -59,7 +63,8 @@ fn draw(x, y, s, c, scale) {
       let py = gy + yy
       if py >= 0 and py < fh {
         for xx in 0..m.w {
-          let k = m.a[yy * m.w + xx]
+          var k = m.a[yy * m.w + xx]
+          if a < 255 { k = idiv(k * a + 127, 255) }
           let px = gx + xx
           if k > 0 and px >= 0 and px < fw {
             if k >= 255 { fb.put(px, py, c) } else { fb.put(px, py, col.blend(fb.get(px, py), c, k)) }

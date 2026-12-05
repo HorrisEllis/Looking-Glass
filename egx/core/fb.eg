@@ -38,6 +38,16 @@ fn fill(x, y, w, h, c) {
   return null
 }
 
+/** w pixels of row y from x blended toward colour c at alpha a (0..255), clipped (2026-12-05: the runtime's pixel_blend_row, one call a row) */
+fn blend_span(x, y, w, c, a) {
+  if y < 0 or y >= height or a <= 0 { return null }
+  let x0 = max(x, 0)
+  let x1 = min(x + w, width)
+  if x0 >= x1 { return null }
+  pixel_blend_row(px, y * width + x0, x1 - x0, c, min(a, 255))
+  return null
+}
+
 /** the pixels as 32-bit BGRX, top row first: what Windows' DIB 32-bpp BI_RGB wants (they are kept that way) */
 fn to_bgrx() = px
 

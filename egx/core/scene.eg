@@ -27,7 +27,7 @@ use "./text.eg" as tx
 let TYPES = ["rect", "group", "text", "button", "list", "input"]
 let ELEMENT_KEYS = ["id", "type", "x", "y", "w", "h", "grow", "opacity", "layout", "children", "maps", "radius", "fill", "border", "shadow",
   "text", "color", "size", "center", "label", "on", "confirm", "hover_fill", "each", "row", "when", "wrap", "line", "end", "name",
-  "placeholder", "from", "upper"]
+  "placeholder", "from", "upper", "morph"]   // morph (2026-12-05): a name; elements sharing it are one thing in two forms (motion.eg)
 let GROUP_REFUSED = ["radius", "fill", "border", "shadow", "opacity"]
 let SCENE_KEYS = ["egx", "size", "background", "vars", "root", "sources", "font"]   // font: a face in fonts/, by its file's name (2026-12-05)
 let TEXT_ONLY = ["text", "center", "wrap", "line", "end"]
@@ -127,6 +127,7 @@ fn element_errors(el, path, is_root, parent_layout, under_parent) {
   var errs = unknown_keys(el, ELEMENT_KEYS, path)
   if not has(el, "id") { errs = errs + ["{path}: missing \"id\""] }
   else if type_of(el.id) != "string" or len(el.id) == 0 { errs = errs + ["{path}.id: a non-empty string, got {repr(el.id)}"] }
+  if has(el, "morph") and (type_of(el.morph) != "string" or len(el.morph) == 0) { errs = errs + ["{path}.morph: a name, the same on each form it takes"] }
   if not has(el, "type") { return errs + ["{path}: missing \"type\" (one of {TYPE_LIST})"] }
   if not (TYPES contains el.type) { return errs + ["{path}.type: one of {TYPE_LIST}, got {repr(el.type)}"] }
   if el.type == "group" or el.type == "list" or el.type == "text" {
@@ -761,7 +762,14 @@ fn make_item(el, x, y, w, h, vars, path) {
   }
   var maps = null
   if has(el, "maps") { maps = el.maps }
-  return { type: "rect", id: el.id, x: x, y: y, w: w, h: h, radius: radius, opacity: opacity, fill: fill, border: border, shadow: shadow, maps: maps }
+  return { type: "rect", id: el.id, x: x, y: y, w: w, h: h, radius: radius, opacity: opacity, fill: fill, border: border, shadow: shadow, maps: maps,
+           morph: morph_of(el) }
+}
+
+/** the name an element shares with its other forms (motion.eg morphs one into the other), or null */
+fn morph_of(el) {
+  if has(el, "morph") { return el.morph }
+  return null
 }
 
 /** a group paints nothing; it still becomes an item so that what it stands for (maps) and its box reach egx/meta */
@@ -835,7 +843,7 @@ fn place(el, x, y, w, h, vars, path) {
     }
     var lines = null
     if has(el, "wrap") and el.wrap { lines = text_lines(el, w, vars, path) }
-    put_item({ type: "text", id: el.id + row_suffix(), x: x, y: y, w: w, h: h, text: cased(el, tx.plain(bind(el.text))), c: text_color(el, vars, path),
+    put_item({ type: "text", id: el.id + row_suffix(), morph: morph_of(el), x: x, y: y, w: w, h: h, text: cased(el, tx.plain(bind(el.text))), c: text_color(el, vars, path),
                scale: sz, center: has(el, "center") and el.center, end: has(el, "end") and el.end, lines: lines,
                line: line_of(el, sz, vars, path), maps: null })
     return null

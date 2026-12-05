@@ -4,12 +4,27 @@
 // James Brooks, 2026-12-05: "fluid. get it fluid nothing less." · "also the ability to edit it in realtime." · 2026-12-04 (F2's map): "each
 // element is a field. it can adapt to the page."
 
-/** each item's key: its id, its type and which of that id and type it is (a button's rect and its words share an id) */
+// Morphs (2026-12-05, his: "like clicking one button, and suddenly the button suddenly reshapes into something completely else. like a suddenly
+// its the back ground or something, moves like a blob" · "show me the fluidity, i want to see it transform from one kind to another in a
+// transition"): elements that share a morph name are one thing in two forms. When one form leaves and the other arrives, the item glides
+// between them in everything it has: place, size, colour, roundness, see-through. It swells round on the way (a blob) and springs past its
+// mark before settling. What leaves without a new form fades out; what arrives without an old one fades in.
+use "./color.eg" as col
+
+fn morph_name(it) {
+  if has(it, "morph") and it.morph != null { return it.morph }
+  return null
+}
+
+/** each item's key: its morph name when it has one (its forms share it), else its id; then its type and which of that key and type it is
+ *  (a button's rect and its words share an id) */
 fn keys_of(items) {
   var seen = {}
   var ks = []
   for it in items {
-    let base = it.id + "/" + it.type
+    var base = it.id + "/" + it.type
+    let m = morph_name(it)
+    if m != null { base = "morph:" + m + "/" + it.type }
     var n = 0
     if has(seen, base) { n = seen[base] }
     seen[base] = n + 1
@@ -18,23 +33,32 @@ fn keys_of(items) {
   return ks
 }
 
-/** where each item is: key → { x, y, w, h } */
+/** what each item was drawn as: key → the item */
 fn rects(items) {
   var m = {}
   let ks = keys_of(items)
-  for i, it in items { m[ks[i]] = { x: it.x, y: it.y, w: it.w, h: it.h } }
+  for i, it in items { m[ks[i]] = it }
   return m
 }
 
-/** whether any item that was in prev is somewhere else in items */
+fn look_of(it) = json([it.x, it.y, it.w, it.h, style_of(it)])
+
+fn style_of(it) {
+  if it.type == "rect" and has(it, "fill") { return [it.fill, it.radius, opacity_of(it), it.border] }
+  if it.type == "text" and has(it, "text") { return [it.c, it.text] }
+  return null
+}
+
+/** whether anything that was drawn is drawn differently, or is gone, or new */
 fn differs(prev, items) {
   let ks = keys_of(items)
+  var seen = {}
   for i, it in items {
-    if has(prev, ks[i]) {
-      let r = prev[ks[i]]
-      if r.x != it.x or r.y != it.y or r.w != it.w or r.h != it.h { return true }
-    }
+    seen[ks[i]] = true
+    if not has(prev, ks[i]) { return true }
+    if look_of(prev[ks[i]]) != look_of(it) { return true }
   }
+  for k in keys(prev) { if not has(seen, k) { return true } }
   return false
 }
 
@@ -45,23 +69,114 @@ fn ease(t) {
   return 1000 - idiv(u * u * u, 1000000)
 }
 
+/** t eased out with a spring: past the mark, then back (Penner's back-out, s = 1.70158), for morphs */
+fn spring(t) {
+  let c = max(0, min(1000, t))
+  let v = c - 1000
+  return 1000 + idiv(2702 * v * v * v, 1000000000) + idiv(1702 * v * v, 1000000)
+}
+
 fn mix(a, b, e) = a + idiv((b - a) * e, 1000)
 
-/** the items at t (0 to 1000) of the glide from prev: an item that was in prev is drawn between its old rect and its new one; one that
- *  was not is drawn where it is */
+fn mix_c(a, b, e) = col.mix(a, b, max(0, min(e, 1000)), 1000)
+
+fn fill_c(it) {
+  if it.fill == null { return null }
+  if it.fill.kind == "solid" { return it.fill.c }
+  return it.fill.c0
+}
+
+fn fill_a(it) {
+  if it.fill == null { return 0 }
+  if it.fill.kind == "solid" { return it.fill.a }
+  return it.fill.a0
+}
+
+/** a morph's item at e (geometry, sprung) and ec (colour, eased): between old r and new it, swelling round half way */
+fn morphed(r, it, e, ec, t) {
+  var m = clone(it)
+  m.x = mix(r.x, it.x, e)
+  m.y = mix(r.y, it.y, e)
+  m.w = max(0, mix(r.w, it.w, e))
+  m.h = max(0, mix(r.h, it.h, e))
+  if it.type == "rect" and r.type == "rect" {
+    var tri = t
+    if t > 500 { tri = 1000 - t }
+    let full = idiv(min(m.w, m.h), 2)
+    let base = mix(r.radius, it.radius, ec)
+    m.radius = min(full, base + idiv((full - base) * max(tri, 0), 500))   // a blob on the way: round at the middle of the change
+    m.opacity = mix(r.opacity, it.opacity, ec)
+    let c0 = fill_c(r)
+    let c1 = fill_c(it)
+    if c0 != null and c1 != null {
+      m.fill = { kind: "solid", c: mix_c(c0, c1, ec), a: mix(fill_a(r), fill_a(it), ec) }
+    } else if c1 != null {
+      m.fill = { kind: "solid", c: c1, a: idiv(fill_a(it) * ec, 1000) }
+    } else if c0 != null {
+      m.fill = { kind: "solid", c: c0, a: idiv(fill_a(r) * (1000 - ec), 1000) }
+    }
+    if r.border != null and it.border != null {
+      m.border = { width: mix(r.border.width, it.border.width, ec), c: mix_c(r.border.c, it.border.c, ec), a: mix(r.border.a, it.border.a, ec) }
+    }
+  }
+  if it.type == "text" and r.type == "text" {
+    m.c = mix_c(r.c, it.c, ec)
+    if r.text != it.text {                                   // other words: the old fade out, the new fade in, crossing at the middle
+      if t < 500 {
+        m.text = r.text
+        m.a = idiv((500 - t) * 255, 500)
+      } else { m.a = idiv((t - 500) * 255, 500) }
+    }
+  }
+  return m
+}
+
+/** an item at alpha k of 1000 (rect: its opacity; text: its alpha) */
+fn opacity_of(it) {
+  if has(it, "opacity") and it.opacity != null { return it.opacity }
+  return 255
+}
+
+fn faded(it, k) {
+  var m = clone(it)
+  let kk = max(0, min(1000, k))
+  if it.type == "rect" { m.opacity = idiv(opacity_of(it) * kk, 1000) }
+  if it.type == "text" {
+    var a = 255
+    if has(it, "a") { a = it.a }
+    m.a = idiv(a * kk, 1000)
+  }
+  return m
+}
+
+/** the items at t (0 to 1000) of the change from prev: each drawn between what it was and what it is (a morph in everything, sprung; any
+ *  other item in place and size, eased); gone ones fading out first, under the rest; new ones fading in after */
 fn between(prev, items, t) {
+  if t >= 1000 { return items }
   let e = ease(t)
+  let sp = spring(t)
   let ks = keys_of(items)
   var out = []
+  var seen = {}
+  for k in ks { seen[k] = true }
+  for k in keys(prev) {
+    if not has(seen, k) and t < 450 { out = push(out, faded(prev[k], idiv((450 - t) * 1000, 450))) }
+  }
   for i, it in items {
-    if has(prev, ks[i]) and t < 1000 {
-      let r = prev[ks[i]]
-      var m = clone(it)
-      m.x = mix(r.x, it.x, e)
-      m.y = mix(r.y, it.y, e)
-      m.w = max(0, mix(r.w, it.w, e))
-      m.h = max(0, mix(r.h, it.h, e))
-      out = push(out, m)
+    let k = ks[i]
+    if has(prev, k) {
+      let r = prev[k]
+      if morph_name(it) != null { out = push(out, morphed(r, it, sp, e, t)) }
+      else {
+        var m = clone(it)
+        m.x = mix(r.x, it.x, e)
+        m.y = mix(r.y, it.y, e)
+        m.w = max(0, mix(r.w, it.w, e))
+        m.h = max(0, mix(r.h, it.h, e))
+        out = push(out, m)
+      }
+    } else if it.type == "rect" or it.type == "text" {
+      out = push(out, faded(it, idiv((t - 300) * 1000, 700)))
     } else { out = push(out, it) }
   }
   return out

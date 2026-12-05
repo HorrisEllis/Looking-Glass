@@ -46,7 +46,17 @@ fn sized(scene, w, h) {
 
 /** what the window shows: the scene, and in build mode the builder's panel at its right (2026-12-02, his "i want the ui builder") */
 fn shown(st, w, h) {
-  let s = sized(st.scene, w, h)
+  var s = sized(st.scene, w, h)
+  // 2026-12-05 (his: "can automate the sums or have it change in relation to another"): a value a button set (set <name> <value>) is also the
+  // scene's variable of that name, so every size and colour written as an expression over it follows, and motion carries them there
+  if has(s, "vars") {
+    var vs = {}
+    for k in keys(s.vars) {
+      vs[k] = s.vars[k]
+      if has(st.vals, k) { vs[k] = st.vals[k] }
+    }
+    s.vars = vs
+  }
   if not st.build { return s }
   var pick = -1
   if st.pick_sel == st.sel { pick = st.pick }                     // an open colour picker belongs to the element it was opened on
@@ -371,6 +381,14 @@ fn act(st, it) {
   s.confirm = ""
   let w = split(it.on, " ")
   if bd.starts(w[0], "build-") { return build_act(s, w) }
+  if w[0] == "set" and len(w) >= 3 {                             // set <name> <value>: a value the scene's when and its variables read
+    var v = join(slice(w, 2, len(w)), " ")
+    s.vals[w[1]] = v
+    var whole = len(v) > 0
+    for i in 0..len(v) { if find_text("0123456789", slice(v, i, i + 1)) < 0 and not (i == 0 and slice(v, 0, 1) == "-" and len(v) > 1) { whole = false } }
+    if whole { s.vals[w[1]] = num(v) }
+    return s
+  }
   if w[0] == "refresh" {
     s.vals.status = "read again"
     return read_all(s)

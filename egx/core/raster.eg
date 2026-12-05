@@ -101,12 +101,31 @@ fn draw_rect(it) {
     // past the top and bottom edges (and the border), a row's inside is the fill: its corners' columns are shaped, the rest is one span
     let edge_row = y < it.y + bw + 1 or y >= it.y + it.h - bw - 1
     var off = bw + 1
-    if y < it.y + rr or y >= it.y + it.h - rr { off = rr }
+    if y < it.y + rr or y >= it.y + it.h - rr {
+      // 2026-12-05: in a corner's rows, how far the corner reaches on this row (its arc), not the whole radius: a circle is corners all the way
+      // down, and its inside was shaded pixel by pixel. One pixel more than the arc, and the border, stay shaded as before.
+      let rad = idiv(r16, 16)
+      var dyc = rad - (y - it.y)
+      if y >= it.y + it.h - rr { dyc = y + 1 - (it.y + it.h - rad) }
+      off = rr
+      if rad > 0 and dyc < rad {
+        let reach = isqrt(rad * rad - max(dyc, 0) * max(dyc, 0))
+        off = min(rr, rad - reach + bw + 2)
+      }
+    }
     let jx0 = min(max(it.x + off, x0), x1)
     let jx1 = max(min(it.x + it.w - off, x1), jx0)
     if solid and not edge_row and jx1 > jx0 {
       for x in x0..jx0 { shade(it, x, y, cx, cy, hx, hy, r16, bw16) }
       fb.fill(jx0, y, jx1 - jx0, 1, it.fill.c)
+      for x in jx1..x1 { shade(it, x, y, cx, cy, hx, hy, r16, bw16) }
+    } else if it.fill != null and it.fill.kind == "solid" and not edge_row and jx1 > jx0 {
+      // 2026-12-05 (found filming the morph: the light under the pointer, eight see-through discs, cost seconds a frame): a see-through solid
+      // fill's inside, past the corners and the border, is one colour at one alpha: blended straight, without the shape's distance per pixel
+      // (same pixels: inside there the cover is full and the border's share is none)
+      for x in x0..jx0 { shade(it, x, y, cx, cy, hx, hy, r16, bw16) }
+      let k = scale(it.fill.a, it.opacity)
+      fb.blend_span(jx0, y, jx1 - jx0, it.fill.c, k)
       for x in jx1..x1 { shade(it, x, y, cx, cy, hx, hy, r16, bw16) }
     } else if it.fill == null and not edge_row and jx1 > jx0 {
       // 2026-12-05 (the layers over a scene: a ring is a border with no fill): its inside, past the corners and the border, paints nothing,
@@ -119,6 +138,19 @@ fn draw_rect(it) {
     }
   }
   return null
+}
+
+/** the whole square root of v (0 or more), in whole numbers only */
+fn isqrt(v) {
+  if v <= 0 { return 0 }
+  var lo = 0
+  var hi = v
+  if hi > 65536 { hi = 65536 }
+  while lo < hi {
+    let mid = idiv(lo + hi + 1, 2)
+    if mid * mid <= v { lo = mid } else { hi = mid - 1 }
+  }
+  return lo
 }
 
 /** one pixel of a rounded box: its fill and border, by how much of the pixel each covers */
@@ -168,7 +200,7 @@ fn draw_line(it, s, y) {
   var x = it.x
   if it.center { x = it.x + idiv(it.w - tx.width(s, it.scale), 2) }
   if has(it, "end") and it.end { x = it.x + it.w - tx.width(s, it.scale) }
-  tx.draw(x, y, s, it.c, it.scale)
+  if has(it, "a") { tx.draw_a(x, y, s, it.c, it.scale, it.a) } else { tx.draw(x, y, s, it.c, it.scale) }
   return null
 }
 

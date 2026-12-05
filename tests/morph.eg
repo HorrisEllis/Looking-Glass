@@ -1,0 +1,102 @@
+// tests/morph.eg — fluidity shown (his, 2026-12-05: "show me the fluidity, i want to see it transform from one kind to another in a
+// transition"). Natively, no window: scenes/seal.eg pressed open and sealed again, frame by frame as the window would draw them (the particles
+// living under it), written to build/morph/NNN.bgrx (raw pixels) to be made into a film and looked at. Run from the repository's root after compose.
+use "../egx/host/scenefile.eg" as sf
+use "../egx/core/scene.eg" as sc
+use "../egx/core/render.eg" as rn
+use "../egx/core/raster.eg" as rs
+use "../egx/core/motion.eg" as mo
+use "../egx/core/fb.eg" as fb
+use "../egx/core/text.eg" as tx
+use "../build/components.eg" as parts
+
+var passed = 0
+
+fn check_eq(name, got, want) {
+  if got != want { raise("FAILED {name}: got {repr(got)}, wanted {repr(want)}") }
+  passed += 1
+}
+
+let r = sf.load("scenes/seal.eg")
+check_eq("X-01 the scene loads", r.ok, true)
+tx.use_font("fonts/" + r.scene.font + ".ttf")
+
+fn items_at(open) {
+  sc.set_ctx({ data: {}, vals: { open: open }, hover: "", confirm: "", scroll: {} })
+  return sc.flatten(r.scene, {})
+}
+
+fn find(items, id) {
+  for it in items { if it.id == id { return it } }
+  return null
+}
+
+let closed = items_at(0)
+let opened = items_at(1)
+check_eq("X-02 closed: the seal is a round button", find(closed, "seal-button").radius, 60)
+check_eq("X-02 open: the page is the background", [find(opened, "page").w, find(opened, "page").h], [960, 600])
+let from = mo.rects(closed)
+let mid = mo.between(from, opened, 500)
+var blob = null
+for it in mid { if has(it, "morph") and it.morph == "seal" and it.type == "rect" { blob = it } }
+check_eq("X-03 half way the seal is one thing between the two forms (not two)", blob != null, true)
+check_eq("X-03 bigger than the seal, smaller than the page", blob.w > 120 and blob.w < 1100, true)
+check_eq("X-03 swollen round on the way (a blob)", blob.radius, idiv(min(blob.w, blob.h), 2))
+check_eq("X-03 its colour between the seal's and the page's", blob.fill.c != find(closed, "seal-button").fill.c and blob.fill.c != find(opened, "page").fill.c, true)
+var words = null
+for it in mo.between(from, opened, 250) { if has(it, "morph") and it.morph == "title" { words = it } }
+check_eq("X-04 the title's old words fading out first", [words.text, words.a < 255], ["sealed in cobalt", true])
+check_eq("X-04 the same title moving toward its new place", words.y < 130 and words.y > 70 or words.y == 130, true)
+check_eq("X-05 at the end, exactly the open frame", json(mo.between(from, opened, 1000)), json(opened))
+
+/** one film frame at time t: the particles under, the items between */
+fn shoot(items, n, t) {
+  let gate = region_begin()                                   // each frame in its own region, freed after it (as the window's loop does)
+  let view = { w: 960, h: 600, px: 480, py: 300, sel: "", build: false, overlay: false, t: t }
+  rn.paint(r.scene, {}, parts.under(items, view) + items)
+  rs.draw_all(parts.over(items, view))
+  var name = str(n)
+  while len(name) < 3 { name = "0" + name }
+  write_bytes("build/morph/" + name + ".bgrx", fb.to_bgrx())   // the frame's pixels as they are (960 x 600, 4 bytes each): fast to write
+  region_end(gate, null)
+  return null
+}
+
+fn shoot_between(a, b, t, n, clock) {
+  let gate = region_begin()
+  shoot(mo.between(a, b, t), n, clock)
+  region_end(gate, null)
+  return null
+}
+
+if not path_exists("build/morph") { make_dir("build/morph") }
+var n = 0
+var clock = 0
+for k in 0..12 {                                             // still, closed
+  shoot(closed, n, clock)
+  n += 1
+  clock += 40
+}
+for k in 0..30 {                                             // pressed: the seal becomes the page (900 ms; the window's is --motion)
+  shoot_between(from, opened, k * 35, n, clock)
+  n += 1
+  clock += 40
+}
+for k in 0..20 {
+  shoot(opened, n, clock)
+  n += 1
+  clock += 40
+}
+let back = mo.rects(opened)
+for k in 0..30 {                                             // sealed again
+  shoot_between(back, closed, k * 35, n, clock)
+  n += 1
+  clock += 40
+}
+for k in 0..8 {
+  shoot(closed, n, clock)
+  n += 1
+  clock += 40
+}
+print("frames written: " + str(n))
+print("checks passed: " + str(passed))

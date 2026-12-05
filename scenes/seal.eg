@@ -1,0 +1,205 @@
+// seal.eg — fluidity shown (his, 2026-12-05: "like clicking one button, and suddenly the button suddenly reshapes into something completely
+// else. like a suddenly its the back ground or something, moves like a blob" · "show me the fluidity, i want to see it transform from one kind
+// to another in a transition"). Cobalt, after his page's "sealed in cobalt". A round seal (a button); pressed, it becomes the background: the
+// two share morph = "seal", so the one glides into the other in place, size, colour and roundness, swelling round on the way. The title
+// moves and changes its words; the cards arrive. "Seal" folds it all back. The state is one value, open, set by the buttons (set open 1).
+
+box seal : scene id "seal" uuid "8db7ece7-06f0-451d-9e7d-5cf241a8fb1b" {
+  egx = 1
+  w = 960
+  h = 600
+  background = [4, 6, 20]
+  font = "Cinzel"
+  box root : group id "root" uuid "e276f2ee-42a5-4584-8325-739d897f4f60" {
+    box page : rect id "page" uuid "09f54d95-ad3e-4d65-b3ba-3b39af39ccb4" {
+      x = 0
+      y = 0
+      w = 960
+      h = 600
+      radius = 0
+      fill = [14, 28, 86]
+      morph = "seal"
+      box when : map id "page.when" uuid "0c9c950a-ab98-47d0-a17e-4ad4a0e6ae6e" {
+        field = "open"
+        in = [1]
+      }
+    }
+    box title-closed : text id "title-closed" uuid "5160a5cc-c9e1-4bd0-b77e-b4a50011d7f0" {
+      x = 180
+      y = 130
+      w = 600
+      h = 40
+      text = "sealed in cobalt"
+      size = 3
+      center = true
+      color = [160, 182, 236]
+      morph = "title"
+      box when : map id "title-closed.when" uuid "7041eb5b-f3cd-4a84-8f48-281e2bbf7dfb" {
+        field = "open"
+        in = [0]
+      }
+    }
+    box title-open : text id "title-open" uuid "6d8b7916-6b23-4765-8373-f4a87b506bb1" {
+      x = 80
+      y = 70
+      w = 800
+      h = 70
+      text = "EmergentGraphics"
+      size = 6
+      center = true
+      color = [236, 208, 140]
+      morph = "title"
+      box when : map id "title-open.when" uuid "866e93df-585c-4236-a73c-35341ffd76d4" {
+        field = "open"
+        in = [1]
+      }
+    }
+    box seal-button : button id "seal-button" uuid "86f1017d-9584-4a46-80d2-4ff0e623c60f" {
+      x = 420
+      y = 240
+      w = 120
+      h = 120
+      radius = 60
+      fill = [34, 64, 190]
+      hover_fill = [48, 84, 220]
+      label = "Open"
+      size = 3
+      color = [236, 208, 140]
+      on = "set open 1"
+      morph = "seal"
+      box border : map id "seal-button.border" uuid "03d06d1e-41df-4f6f-8ff4-4e4b29f15dd0" {
+        width = 2
+        color = [236, 208, 140]
+      }
+      box when : map id "seal-button.when" uuid "e333ca5a-ae61-4228-bb08-0a1ebf10a85c" {
+        field = "open"
+        in = [0]
+      }
+    }
+    box card-1 : rect id "card-1" uuid "45b2ba95-b7ea-4488-8c39-fac0412ded76" {
+      x = 28
+      y = 230
+      w = 268
+      h = 190
+      radius = 20
+      fill = [20, 36, 96, 200]
+      box border : map id "card-1.border" uuid "6cd74a52-beb9-49ea-95d2-6c00ffbe1894" {
+        width = 1
+        color = [120, 150, 230, 150]
+      }
+      box when : map id "card-1.when" uuid "2bfe8038-00c8-499a-a58c-2bbb5f474f47" {
+        field = "open"
+        in = [1]
+      }
+      box card-1-head : text id "card-1-head" uuid "c2f141d9-e612-4378-abaa-b20600f99048" {
+        x = 22
+        y = 22
+        w = 224
+        h = 34
+        text = "Fluid"
+        size = 3
+        color = [236, 208, 140]
+      }
+      box card-1-body : text id "card-1-body" uuid "0ee79fe4-6ff2-45c8-b580-8b27ddad1f82" {
+        x = 22
+        y = 66
+        w = 224
+        h = 110
+        text = "A button became the page: one thing, two forms."
+        size = 2
+        wrap = true
+        color = [196, 208, 240]
+      }
+    }
+    box card-2 : rect id "card-2" uuid "62799a73-1a49-4dfb-baa9-b5f939588abb" {
+      x = 346
+      y = 230
+      w = 268
+      h = 190
+      radius = 20
+      fill = [20, 36, 96, 200]
+      box border : map id "card-2.border" uuid "7ea4857c-1f4a-4bc2-9264-12f4639ef84a" {
+        width = 1
+        color = [120, 150, 230, 150]
+      }
+      box when : map id "card-2.when" uuid "0a970434-dd74-4d61-b99a-07fb74745092" {
+        field = "open"
+        in = [1]
+      }
+      box card-2-head : text id "card-2-head" uuid "b8a8ffcf-2f6c-4b78-8c0d-a4651e005ce0" {
+        x = 22
+        y = 22
+        w = 224
+        h = 34
+        text = "Related"
+        size = 3
+        color = [236, 208, 140]
+      }
+      box card-2-body : text id "card-2-body" uuid "6f03df96-e173-4f50-9bc7-2d03eb6c7664" {
+        x = 22
+        y = 66
+        w = 224
+        h = 110
+        text = "Each part follows the value the press set."
+        size = 2
+        wrap = true
+        color = [196, 208, 240]
+      }
+    }
+    box card-3 : rect id "card-3" uuid "5697f35a-c41a-469a-a748-219e41123bd0" {
+      x = 664
+      y = 230
+      w = 268
+      h = 190
+      radius = 20
+      fill = [20, 36, 96, 200]
+      box border : map id "card-3.border" uuid "146608d2-1c00-4e7a-b934-f95eedd449d4" {
+        width = 1
+        color = [120, 150, 230, 150]
+      }
+      box when : map id "card-3.when" uuid "420cb4b8-ac48-4255-b0c8-a80cfa6ad308" {
+        field = "open"
+        in = [1]
+      }
+      box card-3-head : text id "card-3-head" uuid "4838d63d-667b-43fc-ba6e-479344ae9730" {
+        x = 22
+        y = 22
+        w = 224
+        h = 34
+        text = "Alive"
+        size = 3
+        color = [236, 208, 140]
+      }
+      box card-3-body : text id "card-3-body" uuid "6f05f8ea-8d27-4762-b9d1-4510eef23563" {
+        x = 22
+        y = 66
+        w = 224
+        h = 110
+        text = "Colour, roundness and words glide."
+        size = 2
+        wrap = true
+        color = [196, 208, 240]
+      }
+    }
+    box reseal : button id "reseal" uuid "afd82410-e507-4bc8-b0a3-4c3dd2ecba4e" {
+      x = 400
+      y = 480
+      w = 160
+      h = 52
+      radius = 26
+      fill = [34, 64, 190]
+      label = "Seal"
+      size = 3
+      color = [236, 208, 140]
+      on = "set open 0"
+      box border : map id "reseal.border" uuid "f29990af-575c-4bad-8664-8359c456acd2" {
+        width = 1
+        color = [236, 208, 140]
+      }
+      box when : map id "reseal.when" uuid "6c7b8f73-f723-4f18-8845-904ef68c4215" {
+        field = "open"
+        in = [1]
+      }
+    }
+  }
+}
