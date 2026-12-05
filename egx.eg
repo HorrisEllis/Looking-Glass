@@ -1,0 +1,52 @@
+// egx.eg — EmergentGraphics as a system: one service box, opened by Nexus's emerge.exe (emerge/kinds/service.eg), its way in a drawbridge
+// layer (emerge/kinds/drawbridge.eg) judged by CRF-CIE-EG. James Brooks, 2026-12-05: "ewmergent graphics i haven't even gotten to use yet.
+// import it so i can play with it. we can build it, use it in the pipeline. copilot can use it" · "no json. emerge.exe that contains both
+// emerges crf-cie-eg and the systems drawbridge version ingrated into one." EGX's own file, in its own folder (AXIOMS §5.9).
+// Ask it, from this folder (an ask is a box file: box ask : ask id "…" uuid "…" { scene = "scenes/counter.eg" }):
+//   emerge.exe egx.eg --do hooks                              the hooks, as boxes
+//   emerge.exe egx.eg --do ask --hook shot --ask <file>        the answer, a box: refused at the gate, or EGX's own (apps/hooks.eg)
+// Every ask, admitted or not, is an entry in build/drawbridge/egx.ledger, the verdict before the answer.
+
+box egx : service id "egx" uuid "819f08b8-a767-49ff-85cb-09933ab138bf" {
+  name = "egx"
+  display = "EmergentGraphics"
+  about = "draws and edits UI fields (.eg scenes), each scene's own code beside it; asked through its drawbridge"
+
+  box record : ledger id "egx.ledger" uuid "e620b80d-bacb-44df-b06c-a18f375bda56" {
+    dir = "build/drawbridge"
+  }
+
+  box play : process id "egx.process" uuid "d836a882-4447-4009-9e21-902432d24c3d" {
+    exe = "bin/egx.exe"
+    args = ["scenes/counter.eg"]
+  }
+
+  box way-in : drawbridge id "egx.drawbridge" uuid "6c522ec0-849f-4004-bcd6-f966d4396d73" {
+    system = "egx"
+    exe = "bin/egx-hooks.exe"
+
+    box scenes : hook id "egx.hook.scenes" uuid "b2b17702-39e6-4001-9f2b-ef9561af1f1b" {
+      does = "the scene files, a box each: file, w, h, the code boxes it carries"
+      needs = []
+      answers = "count, dir; box <name> : scene-file { file, w, h, code }"
+    }
+
+    box check : hook id "egx.hook.check" uuid "f2fa0c63-0d06-4e46-9aa4-91f8e645a362" {
+      does = "a scene read and checked by its own rules"
+      needs = ["scene"]
+      answers = "valid, reason, code"
+    }
+
+    box shot : hook id "egx.hook.shot" uuid "444278f6-1bd2-4d30-9c46-74855ea15948" {
+      does = "a scene's first frame drawn to a .bmp (out, else build/<id>.bmp)"
+      needs = ["scene"]
+      answers = "out, w, h, items, said"
+    }
+
+    box field : hook id "egx.hook.field" uuid "6676f4e1-f06d-40de-a49d-2064d96df4bd" {
+      does = "the interaction field: what a model reads (targets numbered, the texts on screen)"
+      needs = ["scene"]
+      answers = "field"
+    }
+  }
+}

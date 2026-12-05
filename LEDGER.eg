@@ -283,3 +283,18 @@ box l-084-2026-12-05-one-eg-the-screen-and-its-code : section id "egx.ledger.l-0
   and the scene kind building a scene's own code into its player. bin/egx.exe rebuilt (no scene's code in it; Nexus builds one per scene).
   Not checked: a window on Windows (Wine here crashes).
 }
+
+box l-085-2026-12-05-egx-asked-through-its-drawbridge : section id "egx.ledger.l-085" uuid "93d862cb-e544-4753-b832-55192ddf3f0a" {
+  ## L-085 — 2026-12-05 — EGX asked through its drawbridge, boxes in and out, no JSON
+  His words: "ewmergent graphics i haven't even gotten to use yet. import it so i can play with it. we can build it, use it in the pipeline.
+  copilot can use it" · then "no json. emerge.exe that contains both emerges crf-cie-eg and the systems drawbridge version ingrated into one."
+  egx.eg is EGX as a system: one service box, opened by Nexus's emerge.exe (kinds/service.eg). Its layers are the player (process), its
+  ledger (build/drawbridge) and its drawbridge (Nexus 0.60.721, kinds/drawbridge.eg), with four hooks, each a box: scenes, check, shot,
+  field. An ask is a box file. CRF-CIE-EG judges it in emerge.exe before EGX is reached, and apps/hooks.eg (built as bin/egx-hooks.exe)
+  answers with a box. The JSON version of apps/hooks.eg was never committed; it was rewritten before this entry.
+  Run on Linux (the drawbridge's code over egx.eg): scenes answered 5 scene boxes; shot drew scenes/counter.eg (11 items, Cinzel, particles);
+  check and field answered; a shot with no scene and an unknown hook (play) were refused at the gate. The ledger was 8 entries for the
+  admitted asks (transition, then answered) and 2 rejected; it verifies and reads resonant.
+  Not checked: emerge.exe egx.eg --do ask on Windows (it compiles for Windows; Wine here aborts on every exe). COS cannot ask EGX yet:
+  it reads a system's declaration from a .cos node, not from <system>.eg (Nexus AD6, next).
+}

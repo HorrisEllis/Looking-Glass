@@ -435,3 +435,12 @@ spec:
         while it runs, so the code is built in when the player is built: Nexus's scene kind passes the scene to compose and keys the player by
         that code (one player per distinct code; a scene with none shares the plain one). Example: scenes/counter.eg; test: tests/own_code.eg.
         Next on this line: the builder showing and editing the code box beside the screen.
+    - id: addendum-2026-12-05-the-drawbridge
+      text: |2+
+        ## ADDENDUM 2026-12-05 (Nexus 0.60.721) — EGX's way in: its drawbridge, boxes in and out, on CRF-CIE-EG
+        His words, 2026-12-05: "no json. emerge.exe that contains both emerges crf-cie-eg and the systems drawbridge version ingrated into one."
+        egx.eg (the repository's root) is EGX's service box. The drawbridge layer lists the hooks, one box each with does, needs and answers:
+        scenes, check, shot and field. An ask is a box file. CRF-CIE-EG judges it in emerge.exe (the hook declared, its needs carried) and
+        writes the verdict to build/drawbridge/egx.ledger, then apps/hooks.eg (bin/egx-hooks.exe) answers with a box on its output.
+        Asked from EGX's folder: emerge.exe egx.eg --do hooks · emerge.exe egx.eg --do ask --hook shot --ask <file>. The pipeline, COS and
+        Co-pilot reach EGX this way once COS reads <system>.eg (Nexus AD6), which is not built yet.

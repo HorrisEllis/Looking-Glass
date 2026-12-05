@@ -1,0 +1,129 @@
+// apps/hooks.eg — EmergentGraphics' hooks, answered: the program EGX's drawbridge (egx.eg, its drawbridge layer) runs for an ask it admitted.
+// James Brooks, 2026-12-05: "ewmergent graphics i haven't even gotten to use yet. import it so i can play with it. we can build it, use it in
+// the pipeline. copilot can use it" · "EmergentGraphics in a compartment in COS, usable in the pipeline." · then: "no json. emerge.exe that
+// contains both emerges crf-cie-eg and the systems drawbridge version ingrated into one."
+// No JSON: the ask is a box file and the answer is a box on stdout (box <hook> : answer { ok, why, … }). Which hooks there are, and what an ask
+// for each must carry, is egx.eg's drawbridge, judged by CRF-CIE-EG in emerge.exe before this runs; this program only answers. No window:
+// every hook answers and exits; a scene is drawn to a file. A hook that cannot do what it was asked says why (P2), never a made-up answer.
+//   egx-hooks scenes <ask>    the scene files (ask: dir?), a box each: file, w, h, code (the component boxes it carries)
+//   egx-hooks check  <ask>    a scene read and checked by its own rules (ask: scene): ok, why, code
+//   egx-hooks shot   <ask>    its first frame drawn to a .bmp (ask: scene, out?): out, w, h, items, said
+//   egx-hooks field  <ask>    the interaction field, what a model reads (ask: scene): field
+// Paths are the repository's (the folder it runs in). Native subset: yes.
+use "../egx/host/scenefile.eg" as sf
+use "../egx/core/scene.eg" as sc
+use "../egx/core/render.eg" as rn
+use "../egx/core/bmp.eg" as bmp
+use "../egx/core/text.eg" as tx
+use "../build/components.eg" as parts
+use "../build/builtin.eg" as builtin
+use "<emerge>/box.eg" as bx
+
+fn hexs(b) {
+  let digits = "0123456789abcdef"
+  var out = ""
+  for i in 0..byte_len(b) {
+    let x = b[i]
+    out = out + slice(digits, x >> 4, (x >> 4) + 1) + slice(digits, x & 15, (x & 15) + 1)
+  }
+  return out
+}
+
+/** a uuid from what it names: the same answer, the same uuid */
+fn uuid_of(t) {
+  let x = hexs(sha256(t))
+  return slice(x, 0, 8) + "-" + slice(x, 8, 12) + "-" + slice(x, 12, 16) + "-" + slice(x, 16, 20) + "-" + slice(x, 20, 32)
+}
+
+/** a box of fields (order: the field names, in the order written) with boxes inside it */
+fn a_box(name, kind, id, fields, order, boxes) = { name: name, kind: kind, id: id, uuid: uuid_of(id + kind), adapts: [], text: null, boxes: boxes, fields: fields, order: order }
+
+fn answer_with(hook, fields, order, boxes) {
+  var f = { ok: true }
+  for k in order { f[k] = fields[k] }
+  print(bx.write([a_box(hook, "answer", "egx.answer." + hook, f, ["ok"] + order, boxes)]))
+  exit(0)
+}
+fn answer(hook, fields, order) = answer_with(hook, fields, order, [])
+fn refuse(hook, why) {
+  print(bx.write([a_box(hook, "answer", "egx.answer." + hook, { ok: false, why: why }, ["ok", "why"], [])]))
+  exit(1)
+}
+fn ends(s, p) = len(s) >= len(p) and slice(s, len(s) - len(p), len(s)) == p
+
+/** a scene file read and checked, or the hook refused with the scene's own reason */
+fn scene_of(hook, q) {
+  if not has(q, "scene") { refuse(hook, "say which scene: scene = \"scenes/<name>.eg\" in the ask") }
+  let r = sf.load(q.scene)
+  if not r.ok { refuse(hook, q.scene + ": " + r.why) }
+  return r
+}
+
+/** the scene's face, as the player loads it: fonts/<face>.ttf, else the one carried inside, else the bitmap font (said) */
+fn face(scene) {
+  var name = "SpaceGrotesk-Regular"
+  if has(scene, "font") { name = scene.font }
+  let p = "fonts/" + name + ".ttf"
+  if path_exists(p) { tx.use_font(p) } else if name == builtin.FACE and len(builtin.FONT) > 0 { tx.use_font_hex(builtin.FONT, name) } else { return "no face " + name + " in fonts/: the bitmap font is used" }
+  return ""
+}
+
+fn ctx_for(scene) {
+  var vals = { status: "" }
+  if has(scene, "vars") { for k in keys(scene.vars) { vals[k] = scene.vars[k] } }
+  return { data: {}, vals: vals, hover: "", confirm: "", scroll: {} }
+}
+
+fn view_for(scene) = { w: scene.size.w, h: scene.size.h, px: -1, py: -1, sel: "", build: false, overlay: false, t: 0 }
+
+let a = args()
+if len(a) == 0 { refuse("", "say which hook: scenes, check, shot, field (egx.eg's drawbridge lists them)") }
+let hook = a[0]
+var q = {}
+if len(a) > 1 {
+  let p = bx.parse(read_file(a[1]), [])
+  if not p.ok or len(p.boxes) == 0 { refuse(hook, "the ask is not a box: " + str(p.why)) }
+  q = p.boxes[0].fields
+}
+
+if hook == "scenes" {
+  var dir = "scenes"
+  if has(q, "dir") { dir = q.dir }
+  if not path_exists(dir) { refuse(hook, "no folder " + dir) }
+  var out = []
+  for n in list_dir(dir) {
+    if ends(n, ".eg") {
+      let r = sf.load(dir + "/" + n)
+      if r.ok {
+        let id = r.boxes[0].id
+        out = push(out, a_box(slice(n, 0, len(n) - 3), "scene-file", "egx.scenes." + id,
+          { file: dir + "/" + n, w: r.scene.size.w, h: r.scene.size.h, code: sf.code_names(r.boxes) }, ["file", "w", "h", "code"], []))
+      }
+    }
+  }
+  answer_with(hook, { count: len(out), dir: dir }, ["count", "dir"], out)
+} else if hook == "check" {
+  if not has(q, "scene") { refuse(hook, "say which scene: scene = \"scenes/<name>.eg\" in the ask") }
+  let r = sf.load(q.scene)
+  var why = ""
+  if r.why != null { why = r.why }
+  var code = []
+  if r.ok { code = sf.code_names(r.boxes) }
+  answer(hook, { valid: r.ok, reason: why, code: code }, ["valid", "reason", "code"])
+} else if hook == "shot" {
+  let r = scene_of(hook, q)
+  let said = face(r.scene)
+  sc.set_ctx(ctx_for(r.scene))
+  let items = sc.flatten(r.scene, {})
+  rn.paint(r.scene, {}, parts.under(items, view_for(r.scene)) + items)
+  var out = "build/" + r.boxes[0].id + ".bmp"
+  if has(q, "out") { out = q.out }
+  write_bytes(out, bmp.encode())
+  answer(hook, { out: out, w: r.scene.size.w, h: r.scene.size.h, items: len(items), said: said }, ["out", "w", "h", "items", "said"])
+} else if hook == "field" {
+  let r = scene_of(hook, q)
+  sc.set_ctx(ctx_for(r.scene))
+  answer(hook, { field: parts.text(sc.flatten(r.scene, {}), view_for(r.scene)) }, ["field"])
+} else {
+  refuse(hook, "no hook " + hook + " here (egx.eg's drawbridge lists the hooks)")
+}
