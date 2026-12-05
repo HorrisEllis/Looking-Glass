@@ -9,6 +9,7 @@ use "../egx/host/scenefile.eg" as sf
 use "../egx/core/scene.eg" as sc
 use "../egx/core/render.eg" as rn
 use "../egx/core/bmp.eg" as bmp
+use "../egx/core/text.eg" as tx
 
 var passed = 0
 
@@ -110,6 +111,7 @@ let shown = bd.wrap(s, boxes, "send", "building scenes/chat.eg", fill_i)
 check_eq("E-10 the builder's frame passes the scene's rules", len(sc.validate(shown)), 0)
 var vals = { status: "" }
 vals[bd.INPUT] = ""
+if path_exists("fonts/SpaceGrotesk-Regular.ttf") { tx.use_font("fonts/SpaceGrotesk-Regular.ttf") }   // drawn as the player draws it
 sc.set_ctx({ data: {}, vals: vals, hover: "", confirm: "", scroll: {} })
 let items = rn.render(shown, {})
 var ids = []

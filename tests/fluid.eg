@@ -1,0 +1,83 @@
+// tests/fluid.eg — F2's exit test (ADDENDUM-2026-12-04): each element a field that adapts to the page. His, 2026-12-05: "each element is a
+// field. it can adapt to the page." Run from the repository's root, natively. For each scene and each page size from 160 x 120 to
+// 3840 x 2160: every element laid out inside its parent, and no two elements beside each other in a layout overlap. What folded is said.
+// At the size a scene asks for, its frame's checksum is printed (tests/fluid.sums holds them from before F2: they must not change).
+use "../egx/host/scenefile.eg" as sf
+use "../egx/core/scene.eg" as sc
+use "../egx/core/render.eg" as rn
+use "../egx/core/fb.eg" as fb
+
+var passed = 0
+var failed = []
+
+fn fail(why) { failed = push(failed, why) }
+
+fn by_id(items) {
+  var m = {}
+  for it in items {
+    if find_text(it.id, "#") < 0 and not has(m, it.id) { m[it.id] = it }
+  }
+  return m
+}
+
+fn inside(a, b) = a.x >= b.x and a.y >= b.y and a.x + a.w <= b.x + b.w and a.y + a.h <= b.y + b.h
+
+/** every layout under el: its children inside it, and apart from each other along its direction */
+fn walk(el, m, where) {
+  if el.type == "list" or not has(el, "children") or not has(m, el.id) { return null }
+  let me = m[el.id]
+  var prev = null
+  for k in el.children {
+    if has(m, k.id) {
+      let it = m[k.id]
+      if not inside(it, me) { fail(where + ": " + k.id + " " + str([it.x, it.y, it.w, it.h]) + " is outside " + el.id + " " + str([me.x, me.y, me.w, me.h])) }
+      else { passed += 1 }
+      if has(el, "layout") and prev != null {
+        var apart = prev.x + prev.w <= it.x
+        if el.layout.dir == "col" { apart = prev.y + prev.h <= it.y }
+        if not apart { fail(where + ": " + k.id + " overlaps " + prev.id + " in " + el.id) } else { passed += 1 }
+      }
+      if has(el, "layout") { prev = it }
+      walk(k, m, where)
+    }
+  }
+  return null
+}
+
+fn sum_of() {
+  var a = 1
+  var b = 0
+  for y in 0..fb.h() {
+    for x in 0..fb.w() {
+      let c = fb.get(x, y)
+      a = (a + c) % 65521
+      b = (b + a) % 65521
+    }
+  }
+  return b * 65536 + a
+}
+
+let sizes = [[160, 120], [240, 180], [320, 240], [480, 320], [640, 480], [800, 600], [1024, 768], [1280, 720], [1920, 1080], [3840, 2160]]
+var vals = { status: "a status line long enough to need room" }
+sc.set_ctx({ data: {}, vals: vals, hover: "", confirm: "", scroll: {} })
+for name in ["scenes/chat.eg", "scenes/cos.eg"] {
+  let r = sf.load(name)
+  if not r.ok { raise(name + ": " + r.why) }
+  rn.render(r.scene, {})
+  print(name + " at its own size " + str(r.scene.size.w) + " x " + str(r.scene.size.h) + ": sum " + str(sum_of()))
+  for wh in sizes {
+    var s = clone(r.scene)
+    s.size = { w: wh[0], h: wh[1] }
+    let items = rn.render(s, {})
+    walk(s.root, by_id(items), name + " at " + str(wh[0]) + " x " + str(wh[1]))
+    let f = sc.folded()
+    if len(f) > 0 {
+      var ids = []
+      for x in f { ids = push(ids, x.id) }
+      print("  " + str(wh[0]) + " x " + str(wh[1]) + ": folded " + join(ids, ", "))
+    }
+  }
+}
+for x in failed { print("FAILED " + x) }
+print("checks passed: " + str(passed) + ", failed: " + str(len(failed)))
+if len(failed) > 0 { exit(1) }

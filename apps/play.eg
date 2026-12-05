@@ -119,10 +119,36 @@ fn hit(items, x, y, want) {
   return found
 }
 
+/** a copy of the state showing another tree (its values copied too, so a status said here is not kept) */
+fn with_tree(st, scene, boxes, status) {
+  var v = {}
+  for k in keys(st) { v[k] = st[k] }
+  var vals = {}
+  for k in keys(st.vals) { vals[k] = st.vals[k] }
+  vals.status = status
+  v.vals = vals
+  v.scene = scene
+  v.boxes = boxes
+  return v
+}
+
+/** 2026-12-05, his: "its supposed to be in real time. drag and drop. each element is a field. it can adapt to the page." While a drag is
+ *  held, the page is drawn as the drop would leave it: the element in its new place and every other one adapted around it, judged by the
+ *  scene's rules on every move. Nothing is saved until the button is let go; a drop the rules refuse is drawn as it was, the reason said. */
+fn live(st) {
+  let r = drop_of(st)
+  if not r.ok { return with_tree(st, st.scene, st.boxes, "drop here: refused, " + r.why) }
+  let p = sf.parse(bd.text_of(st.text, r.boxes))
+  if not p.ok { return with_tree(st, st.scene, st.boxes, "drop here: the scene refuses it, " + p.why) }
+  return with_tree(st, p.scene, p.boxes, "drop here: " + r.said)
+}
+
 fn draw(st) {
   if surface.width() < 1 or surface.height() < 1 { return null }   // minimised: nothing to draw (found 2026-12-02: a 0 x 0 scene raised)
-  sc.set_ctx(ctx_of(st))
-  let items = rn.render(shown(st, surface.width(), surface.height()), {})
+  var view = st
+  if st.build and st.drag != null and abs(st.drag.dx) + abs(st.drag.dy) >= 4 { view = live(st) }
+  sc.set_ctx(ctx_of(view))
+  let items = rn.render(shown(view, surface.width(), surface.height()), {})
   if st.build and st.sel != "" { outline(items, st.sel) }
   if st.build and st.drag != null { ghost(st.drag) }
   surface.show()

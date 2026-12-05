@@ -310,6 +310,7 @@ fn check(scene) {
 var items = []
 var ctx = { data: {}, vals: {}, hover: "", confirm: "", scroll: {} }
 var row = {}                                               // the row a list is placing now (its fields bind "{field}")
+var folds = []                                             // F2: what folded in this frame, each with its cause ({ id, path, why })
 
 /** what is true now, from the host: data (name → list of rows), vals (name → value), hover, confirm (ids), scroll (list id → first row) */
 fn set_ctx(c) { ctx = c }
@@ -423,6 +424,143 @@ fn sizes_along(kids, inner_main, inner_cross, spacing, main_key, vars, path) {
   }
   return main
 }
+
+// ── F2, each element a field that adapts to the page (his, 2026-12-04: "i am trying to make each ui for each tool fluid and constrained
+// in a constraint field. like the ui elements edges are constrains of the contraint field." · 2026-12-05: "each element is a field. it can
+// adapt to the page.") A set size is the element's preferred size, never more than the page gives. Hard: inside its parent, no overlap,
+// no smaller than its smallest usable size. When the page is short, each element gives up what it has above its smallest, in proportion;
+// when even the smallest sizes cannot all fit, the element that weighs least folds (its grow, none weighs 0; among equals the last in
+// order, the parent's order being the soft constraint that holds longest), and the fold is named with its cause. Nothing overlaps. ──
+
+/** the smallest el can be along key ("w" or "h") and still be used: its words, its label, its children's smallest; a spacer, 0 */
+fn smallest(el, key, vars, path) {
+  if not exists(el) { return 0 }
+  let t = el.type
+  if t == "text" {
+    let sz = text_size(el, vars, path)
+    if key == "h" { return line_of(el, sz, vars, path) }
+    let s = cased(el, tx.plain(bind(el.text)))
+    if has(el, "wrap") and el.wrap {
+      var most = 0
+      for wd in split(s, " ") { most = max(most, tx.width(wd, sz)) }
+      return most
+    }
+    return tx.width(s, sz)
+  }
+  if t == "button" {
+    let sz = text_size(el, vars, path)
+    if key == "w" { return tx.width(cased(el, bind(el.label)), sz) + 24 }
+    return 8 * sz + 8
+  }
+  if t == "input" {
+    if key == "w" { return 48 }
+    return 8 * text_size(el, vars, path) + 8
+  }
+  if t == "list" { return 0 }
+  if not has(el, "children") { return 0 }
+  let lay = lay_of(el)
+  let kids = filter(el.children, fn(k) = exists(k))
+  if lay == null {
+    var ext = 0
+    for k in kids {
+      var at = 0
+      if key == "h" { at = vr.num_of(k.y, vars, "{path}/{k.id}.y") } else { at = vr.num_of(k.x, vars, "{path}/{k.id}.x") }
+      ext = max(ext, at + floor_of(k, key, vars, "{path}/{k.id}"))
+    }
+    return ext
+  }
+  let pad = lay_num(lay, "pad", vars, path)
+  let gp = lay_num(lay, "gap", vars, path)
+  let along = (lay.dir == "row" and key == "w") or (lay.dir == "col" and key == "h")
+  var sum = 0
+  var most = 0
+  for k in kids {
+    let f = floor_of(k, key, vars, "{path}/{k.id}")
+    sum += f
+    most = max(most, f)
+  }
+  if along { return sum + gp * max(len(kids) - 1, 0) + 2 * pad }
+  return most + 2 * pad
+}
+
+/** the least el takes along key: its smallest, and never more than the size it asks for */
+fn floor_of(el, key, vars, path) {
+  let least = smallest(el, key, vars, path)
+  if has(el, key) and el[key] != "auto" { return min(least, vr.num_of(el[key], vars, "{path}.{key}")) }
+  return least
+}
+
+fn weight_of(k, vars, path) {
+  if has(k, "grow") { return vr.num_of(k.grow, vars, "{path}.grow") }
+  return 0
+}
+
+/** the sizes along a layout fitted to inner_main: shrunk toward each one's floor in proportion to what it has above it; when the floors
+ *  alone do not fit, the lightest folds (its size -1) and is recorded with why. Sizes that already fit come back unchanged. */
+fn fitted(kids, main, inner_main, spacing, main_key, vars, path) {
+  let n = len(kids)
+  var m = main
+  var fl = []
+  for i, k in kids {
+    let f = floor_of(k, main_key, vars, "{path}/{k.id}")
+    fl = push(fl, f)
+    if has(k, "grow") and m[i] < f { m[i] = f }               // a grower given nothing still keeps its smallest
+  }
+  var total = spacing * max(n - 1, 0)
+  for i in 0..n { total += m[i] }
+  if total <= inner_main { return m }
+  // short: everyone gives up what it has above its floor, in proportion
+  var over = total - inner_main
+  var room = 0
+  var last = -1
+  for i in 0..n {
+    if m[i] > fl[i] {
+      room += m[i] - fl[i]
+      last = i
+    }
+  }
+  if room >= over {
+    var taken = 0
+    for i in 0..n {
+      if m[i] > fl[i] {
+        var cut = idiv(over * (m[i] - fl[i]), room)
+        if i == last { cut = over - taken }
+        m[i] = m[i] - cut
+        taken += cut
+      }
+    }
+    return m
+  }
+  // the floors alone do not fit: all at their floors, then the lightest folds until the rest fit
+  for i in 0..n { m[i] = fl[i] }
+  var shown = n
+  var need = spacing * max(n - 1, 0)
+  for i in 0..n { need += m[i] }
+  while need > inner_main and shown > 0 {
+    var pick = -1
+    var least = 0
+    var any_room = false                                   // a spacer (smallest 0) frees no room by folding: it folds only when nothing else is left
+    for i in 0..n { if m[i] > 0 { any_room = true } }
+    for i in 0..n {
+      if m[i] >= 0 and (m[i] > 0 or not any_room) {
+        let w = weight_of(kids[i], vars, "{path}/{kids[i].id}")
+        if pick < 0 or w <= least {
+          pick = i
+          least = w
+        }
+      }
+    }
+    need = need - m[pick]
+    if shown > 1 { need = need - spacing }
+    folds = push(folds, { id: kids[pick].id, path: "{path}/{kids[pick].id}", why: "folded: the {main_key} here is {inner_main} and the elements beside it need {need + m[pick]} at their smallest" })
+    m[pick] = -1
+    shown = shown - 1
+  }
+  return m
+}
+
+/** what folded in the last frame drawn, each { id, path, why } */
+fn folded() = folds
 
 /** how tall el needs to be at width w */
 fn auto_h(el, w, vars, path) {
@@ -583,9 +721,10 @@ fn lay_children(el, x, y, w, h, vars, path) {
     main_key = "h"
     cross_key = "w"
   }
-  let main = sizes_along(kids, inner_main, inner_cross, spacing, main_key, vars, path)
+  let main = fitted(kids, sizes_along(kids, inner_main, inner_cross, spacing, main_key, vars, path), inner_main, spacing, main_key, vars, path)
   var cursor = 0
   for i, k in kids {
+   if main[i] >= 0 {                                       // F2: a folded element takes no room and draws nothing (its cause is in folds)
     let kp = "{path}/{k.id}"
     var cs = inner_cross                                   // the cross-axis size
     if align != "stretch" {
@@ -593,12 +732,14 @@ fn lay_children(el, x, y, w, h, vars, path) {
         if cross_key == "h" { cs = auto_h(k, main[i], vars, kp) } else { cs = natural_w(k, inner_cross, vars, kp) }
       } else { cs = ranged(vr.num_of(k[cross_key], vars, "{kp}.{cross_key}"), 0, 65536, "{kp}.{cross_key}") }
     }
+    cs = min(cs, inner_cross)                              // F2, hard: inside its parent
     var off = 0
     if align == "center" { off = idiv(inner_cross - cs, 2) }
     if align == "end" { off = inner_cross - cs }
     if col_dir { place(k, ix + off, iy + cursor, cs, main[i], vars, kp) }
     else { place(k, ix + cursor, iy + off, main[i], cs, vars, kp) }
     cursor += main[i] + spacing
+   }
   }
   return null
 }
@@ -803,6 +944,7 @@ fn flatten(scene, overrides) {
   let vars = merged_vars(scene, overrides)
   items = []
   row = {}
+  folds = []
   let r = scene.root
   var x = 0
   var y = 0
