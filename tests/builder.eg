@@ -1,0 +1,125 @@
+// tests/builder.eg — 11e, friendly fields: each value edited by its kind, checked here without a window (native, any target).
+// James Brooks, 2026-12-05: "need to get the ui builder built". Run from the repository's root: it reads scenes/chat.eg and writes
+// build/builder-send.bmp (the builder's panel on chat's Send button, the fill's colour picker open), to be looked at.
+// Every change below goes the way the player's goes: editors.line_for → builder.apply → the file's text → scenefile.parse (the scene's own
+// rules). A change the rules refuse is caught at that last step, as in the window.
+use "../egx/host/builder.eg" as bd
+use "../egx/host/editors.eg" as ed
+use "../egx/host/scenefile.eg" as sf
+use "../egx/core/scene.eg" as sc
+use "../egx/core/render.eg" as rn
+use "../egx/core/bmp.eg" as bmp
+
+var passed = 0
+
+fn check_eq(name, got, want) {
+  if got != want { raise("FAILED {name}: got {repr(got)}, wanted {repr(want)}") }
+  passed += 1
+}
+
+fn check(name, ok) { check_eq(name, ok, true) }
+
+let first = sf.load("scenes/chat.eg")
+check("the chat scene loads", first.ok)
+let text = first.text
+let boxes = first.boxes
+
+/** an editor's action on the element sel, then the scene's rules: { ok, saved, why, boxes } */
+fn act(bs, sel, words) {
+  let r = bd.edit(bs, sel, split(words, " "))
+  if not r.ok { return { ok: false, saved: false, why: r.why, boxes: bs } }
+  let p = sf.parse(bd.text_of(text, r.boxes))
+  return { ok: true, saved: p.ok, why: p.why, boxes: p.boxes }
+}
+
+fn field(bs, id, name) {
+  for f in ed.fields_of(bd.box_of(bs, id)) { if f.name == name { return f.v } }
+  return null
+}
+
+fn index_of(bs, id, name) {
+  var i = 0
+  for f in ed.fields_of(bd.box_of(bs, id)) {
+    if f.name == name { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+fn at(id, name) = str(index_of(boxes, id, name))
+
+// E-01: each value's kind, read from the value and the scene's own rules
+var kinds = []
+for f in ed.fields_of(bd.box_of(boxes, "send")) { kinds = push(kinds, f.name + ":" + ed.kind_of(f.name, f.v)) }
+check_eq("E-01 send's fields by kind", join(kinds, " "), "upper:switch w:stepper label:line on:line radius:stepper fill:color hover_fill:color color:color border.width:stepper border.color:color")
+check_eq("E-01 a layout's choices come from scene.eg", ed.choices("layout.align"), sc.ALIGNS)
+check_eq("E-01 bar's direction is a choice", ed.kind_of("layout.dir", "row"), "choice")
+
+// E-02 stepper; E-03 switch
+let s1 = act(boxes, "send", "build-step " + at("send", "w") + " 10")
+check("E-02 w + 10 is saved", s1.ok and s1.saved)
+check_eq("E-02 w is 79", field(s1.boxes, "send", "w"), 79)
+let s2 = act(boxes, "send", "build-toggle " + at("send", "upper"))
+check("E-03 upper switched is saved", s2.ok and s2.saved)
+check_eq("E-03 upper is off", field(s2.boxes, "send", "upper"), false)
+
+// E-04 choice taken; E-05 a choice the rules do not name is refused by the editor
+let s3 = act(boxes, "bar", "build-choose " + at("bar", "layout.align") + " center")
+check("E-04 align center is a choice the editor takes", s3.ok)
+check("E-04 and the scene refuses it (its children then need h), so it is not saved", not s3.saved)
+check("E-04 the refusal names what is missing", find_text(s3.why, "needs h") >= 0)
+check_eq("E-04 a refused change leaves the builder's tree as it was (shared maps, found 2026-12-05)", field(boxes, "bar", "layout.align"), "stretch")
+let s4 = act(boxes, "bar", "build-choose " + at("bar", "layout.dir") + " diagonal")
+check("E-05 a direction the rules do not name is refused", not s4.ok)
+check_eq("E-05 it says which ones there are", s4.why, "layout.dir: one of col, row")
+
+// E-06 colour: a swatch, and a channel clamped at 255
+let s5 = act(boxes, "send", "build-color " + at("send", "fill") + " 80 200 120")
+check("E-06 a swatch picked is saved", s5.ok and s5.saved)
+check_eq("E-06 fill is the swatch", field(s5.boxes, "send", "fill"), [80, 200, 120])
+let s6 = act(boxes, "send", "build-channel " + at("send", "color") + " 1 16")
+check("E-06 a channel stepped is saved", s6.ok and s6.saved)
+check_eq("E-06 green + 16", field(s6.boxes, "send", "color"), [238, 254, 255])
+let s6b = act(s6.boxes, "send", "build-channel " + at("send", "color") + " 1 16")
+check_eq("E-06 green clamps at 255", field(s6b.boxes, "send", "color"), [238, 255, 255])
+check_eq("E-06 a colour's alpha is kept", ed.with_alpha([1, 2, 3, 40], [9, 9, 9]), [9, 9, 9, 40])
+
+// E-07 the scene's rules still judge: a radius stepped below 0 is not saved
+let s7 = act(boxes, "send", "build-step " + at("send", "radius") + " -100")
+check("E-07 radius -86 is refused by the scene", s7.ok and not s7.saved)
+check("E-07 the refusal names the field", find_text(s7.why, "radius") >= 0)
+
+// E-08 an action that is not this value's editor, and a field that is gone
+let s8 = act(boxes, "send", "build-toggle " + at("send", "w"))
+check_eq("E-08 a number is not switched", s8.why, "w is edited as stepper; build-toggle does not apply")
+let s9 = act(boxes, "send", "build-step 99 1")
+check_eq("E-08 a field that is gone is said", s9.why, "that field is gone (the element changed)")
+let s10 = act(boxes, "", "build-step 1 1")
+check_eq("E-08 nothing selected is said", s10.why, "select an element first (click it)")
+
+// E-09 the picker's palette: the scene's own colours first, then the base ones, twelve
+let pal = ed.palette(boxes)
+check_eq("E-09 twelve swatches", len(pal), 12)
+check_eq("E-09 the scene's first colour leads", pal[0], [8, 8, 20])
+
+// E-10 the panel drawn: the Send button selected, its fill's picker open; every editor is an element the scene's rules accept
+let fill_i = index_of(boxes, "send", "fill")
+var s = clone(first.scene)
+s.size = { w: s.size.w + bd.W, h: s.size.h }
+let shown = bd.wrap(s, boxes, "send", "building scenes/chat.eg", fill_i)
+check_eq("E-10 the builder's frame passes the scene's rules", len(sc.validate(shown)), 0)
+var vals = { status: "" }
+vals[bd.INPUT] = ""
+sc.set_ctx({ data: {}, vals: vals, hover: "", confirm: "", scroll: {} })
+let items = rn.render(shown, {})
+var ids = []
+for it in items { ids = push(ids, it.id) }
+check("E-10 the switch is drawn", ids contains "egx-build-f0-sw")
+check("E-10 the steppers are drawn", ids contains "egx-build-f1-s110")
+check("E-10 the swatch is drawn", ids contains ("egx-build-f" + str(fill_i) + "-swatch"))
+check("E-10 the open picker's swatches are drawn", ids contains ("egx-build-f" + str(fill_i) + "-p11"))
+check("E-10 its channels are drawn", ids contains ("egx-build-f" + str(fill_i) + "-ch2p"))
+if not path_exists("build") { make_dir("build") }
+write_bytes("build/builder-send.bmp", bmp.encode())
+
+print("checks passed: " + str(passed))

@@ -10,6 +10,7 @@
 // file checked by the scene's own rules before it is written: a change the scene refuses is never saved, and the status line says why.
 // The coder's part: this file and the build mode in apps/play.eg; the direction and the calls are his. Native subset: yes.
 use "<emerge>/box.eg" as box
+use "./editors.eg" as ed
 
 let P = "egx-build"                                              // the panel's ids start with this; a click on them is the builder's
 let INPUT = "egx-build-value"
@@ -39,15 +40,27 @@ fn new_uuid(seed) {
 
 fn mk(name, kind, id) = { name: name, kind: kind, id: id, uuid: new_uuid(id), adapts: [], fields: {}, order: [], boxes: [], text: null, line: 0 }
 
+/** a box's own copy to change: its header and its fields copied, its boxes and order shared (they are only ever replaced, never changed in
+    place). Emerge maps are shared by reference, so `var c = b` then `c.boxes = …` changed b too: a change the scene's rules then refused
+    was already in the builder's tree, and the next saved change wrote it (found 2026-12-05 by tests/builder.eg E-06). */
+fn own(b) {
+  var c = {}
+  for k in keys(b) { c[k] = b[k] }
+  var f = {}
+  for k in keys(b.fields) { f[k] = b.fields[k] }
+  c.fields = f
+  return c
+}
+
 fn put_field(b, k, v) {
-  var bb = b
+  var bb = own(b)
   if not has(bb.fields, k) { bb.order = push(bb.order, k) }
   bb.fields[k] = v
   return bb
 }
 
 fn drop_field(b, k) {
-  var bb = b
+  var bb = own(b)
   var f = {}
   for x in b.order { if x != k { f[x] = b.fields[x] } }
   bb.fields = f
@@ -101,7 +114,7 @@ fn replace_box(boxes, id, nb) {
   for b in boxes {
     if b.id == id { out = push(out, nb) }
     else {
-      var c = b
+      var c = own(b)
       c.boxes = replace_box(b.boxes, id, nb)
       out = push(out, c)
     }
@@ -113,7 +126,7 @@ fn remove_box(boxes, id) {
   var out = []
   for b in boxes {
     if b.id != id {
-      var c = b
+      var c = own(b)
       c.boxes = remove_box(b.boxes, id)
       out = push(out, c)
     }
@@ -134,7 +147,7 @@ fn insert_in(boxes, parent_id, after, nb) {
     }
   }
   if not placed { kids = push(kids, nb) }
-  var np = p
+  var np = own(p)
   np.boxes = kids
   return replace_box(boxes, parent_id, np)
 }
@@ -166,7 +179,7 @@ fn apply(boxes, sel, line) {
     for c in b.boxes { if c.kind == "map" and c.name == m { mb = c } }
     if mb == null {
       if raw == "" { return { ok: false, boxes: boxes, why: m + " has no " + field } }
-      var nb = b
+      var nb = own(b)
       let made = mk(m, "map", sel + "." + m)
       nb.boxes = append(b.boxes, made)
       let bs = replace_box(boxes, sel, nb)
@@ -282,26 +295,24 @@ fn btn(id, label, does, w) {
 
 fn row_of(id, kids) = { id: P + "-" + id, type: "group", h: 22, layout: { dir: "row", align: "stretch", gap: 4 }, children: kids }
 
-/** a field line: its name and value as written, never in capitals (2026-12-02, his screenshot: "UPPER = TRUE" is a value to edit, not a label) */
-fn field_btn(id, label, does) {
-  var b = btn(id, label, does, 0)
-  b.upper = false
-  return b
-}
-
 fn space(id, h) = { id: P + "-" + id, type: "group", h: h }
 
 /** "name = value" for each field of the box, and each field of its map boxes as "map.name" */
 fn field_lines(b) {
   var out = []
-  for k in b.order { out = push(out, k + " = " + box.show(b.fields[k])) }
-  for c in b.boxes {
-    if c.kind == "map" { for k in c.order { out = push(out, c.name + "." + k + " = " + box.show(c.fields[k])) } }
-  }
+  for f in ed.fields_of(b) { out = push(out, ed.line(f.name, f.v)) }
   return out
 }
 
-fn panel(boxes, sel, status) {
+/** 11e: an editor's action (build-step, build-toggle, build-choose, build-color, build-channel) applied as the line it writes, the one way
+    every change goes: { ok, boxes, why, said } */
+fn edit(boxes, sel, w) {
+  let r = ed.line_for(box.find(boxes, sel), w)
+  if not r.ok { return { ok: false, boxes: boxes, why: r.why, said: "" } }
+  return apply(boxes, sel, r.line)
+}
+
+fn panel(boxes, sel, status, pick) {
   var kids = [txt("title", "Builder", [238, 238, 255], 2), txt("file", "click an element; click a field; Enter sets it", [116, 118, 160], 1), space("g0", 6)]
   if sel == "" {
     kids = push(kids, txt("none", "Nothing selected.", [208, 212, 240], 2))
@@ -311,10 +322,13 @@ fn panel(boxes, sel, status) {
       kids = push(kids, txt("sel", fit(b.id, 26), [238, 238, 255], 2))
       kids = push(kids, txt("kind", b.kind + " . " + str(len(filter(b.boxes, fn(c) = c.kind != "map"))) + " inside", [116, 118, 160], 1))
       kids = push(kids, space("g1", 4))
+      // 11e: each value by its kind (editors.eg); a click on its name still opens it as name = value
       var i = 0
-      for l in field_lines(b) {
-        if i < 16 { kids = push(kids, field_btn("f" + str(i), fit(l, 58), "build-edit " + str(i))) }
-        if i < 16 { kids = push(kids, space("fg" + str(i), 2)) }
+      for f in ed.fields_of(b) {
+        if i < 16 {
+          for r in ed.rows(P, i, f, pick, boxes) { kids = push(kids, r) }
+          kids = push(kids, space("fg" + str(i), 2))
+        }
         i = i + 1
       }
       if i > 16 { kids = push(kids, txt("more", str(i - 16) + " more (set them by name below)", [116, 118, 160], 1)) }
@@ -341,12 +355,12 @@ fn fit(s, n) {
 }
 
 /** the scene with the panel at its right */
-fn wrap(scene, boxes, sel, status) {
+fn wrap(scene, boxes, sel, status, pick) {
   var s = clone(scene)
   var r = clone(scene.root)
   r.grow = 1
   r.w = null
-  s.root = { id: P + "-frame", type: "group", layout: { dir: "row", align: "stretch" }, children: [drop_nulls(r), panel(boxes, sel, status)] }
+  s.root = { id: P + "-frame", type: "group", layout: { dir: "row", align: "stretch" }, children: [drop_nulls(r), panel(boxes, sel, status, pick)] }
   return s
 }
 
@@ -407,7 +421,7 @@ fn move_to(boxes, id, parent_id, before_id) {
     kids = push(kids, c)
   }
   if not placed { kids = push(kids, nb) }
-  var np = np0
+  var np = own(np0)
   np.boxes = kids
   return { ok: true, boxes: replace_box(rest, parent_id, np), why: "", said: id + " moved into " + parent_id }
 }
@@ -416,7 +430,7 @@ fn move_to(boxes, id, parent_id, before_id) {
 fn resize(boxes, id, w, h) {
   let b = box.find(boxes, id)
   if b == null { return { ok: false, boxes: boxes, why: "no element " + id, said: "" } }
-  var nb = b
+  var nb = own(b)
   nb = put_field(nb, "w", num(max(8, floor(w))))
   nb = put_field(nb, "h", num(max(8, floor(h))))
   let p = parent_of(boxes, id)

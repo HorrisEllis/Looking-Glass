@@ -36,6 +36,8 @@ let INPUT_ONLY = ["name", "placeholder"]
 let LIST_ONLY = ["each", "row", "from"]
 let MAX_PIXELS = 16777216                          // the framebuffer's limit (fb.init)
 let ALIGNS = ["start", "center", "end", "stretch"]
+let DIRS = ["col", "row"]                          // a layout's directions; the builder offers these as its choice (11e)
+let FROMS = ["start", "end"]                       // where a list's rows start from
 let ALIGN_LIST = join(ALIGNS, ", ")
 let TYPE_LIST = join(TYPES, ", ")
 
@@ -102,7 +104,7 @@ fn layout_errors(v, path) {
   if type_of(v) != "map" { return ["{path}: a map with dir, gap, pad, align"] }
   var errs = unknown_keys(v, ["dir", "gap", "pad", "align"], path)
   if not has(v, "dir") { errs = errs + ["{path}: missing \"dir\" (\"col\" or \"row\")"] }
-  else if not (v.dir == "col" or v.dir == "row") { errs = errs + ["{path}.dir: \"col\" or \"row\", got {repr(v.dir)}"] }
+  else if not (DIRS contains v.dir) { errs = errs + ["{path}.dir: \"col\" or \"row\", got {repr(v.dir)}"] }
   if has(v, "gap") { errs = errs + num_errors(v.gap, "{path}.gap", 0, 4096) }
   if has(v, "pad") { errs = errs + num_errors(v.pad, "{path}.pad", 0, 4096) }
   if has(v, "align") and not (ALIGNS contains v.align) { errs = errs + ["{path}.align: one of {ALIGN_LIST}, got {repr(v.align)}"] }
@@ -227,7 +229,7 @@ fn lg2_errors(el, path) {
     if not has(el, "each") or type_of(el.each) != "string" { errs = errs + ["{path}: a list needs \"each\", the name of the data it repeats over"] }
     if not has(el, "row") { errs = errs + ["{path}: a list needs \"row\", each row's height (or \"auto\": each row as tall as it needs)"] }
     else if el.row != "auto" { errs = errs + num_errors(el.row, "{path}.row", 1, 4096) }
-    if has(el, "from") and not (el.from == "start" or el.from == "end") { errs = errs + ["{path}.from: \"start\" or \"end\" (the newest row last, kept in view)"] }
+    if has(el, "from") and not (FROMS contains el.from) { errs = errs + ["{path}.from: \"start\" or \"end\" (the newest row last, kept in view)"] }
     if not has(el, "children") { errs = errs + ["{path}: a list needs children (one row's template)"] }
   }
   if has(el, "when") {

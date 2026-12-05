@@ -1,0 +1,211 @@
+// egx/host/editors.eg — 11e, friendly fields: each value of the selected element edited by its kind, in the builder's panel.
+// James Brooks, 2026-12-03: "the elements should be draggable and the entire builder should be user friendly, adding buttons, navigation
+// buttons, so much is stil needed" · 2026-12-05: "need to get the ui builder built". PHASEMAP Phase 11, 11e: "a colour picker, number
+// steppers, a choice for layout direction and alignment, on/off switches; `name = value` stays for anything without an editor."
+// Every editor only writes a line "name = value"; the builder applies it the one way every change goes (builder.apply, then the scene's own
+// rules, then the file). So an editor can never save what a typed change could not, and the scene's rules stay the one judge.
+// The choices come from the scene's rules themselves (scene.eg DIRS, ALIGNS, FROMS), never a second copy. Native subset: yes.
+use "<emerge>/box.eg" as box
+use "../core/scene.eg" as sc
+
+let STEPS = [-10, -1, 1, 10]                                     // a number's steppers
+let CHANNEL = 16                                                 // a colour channel's step
+let SWATCHES = 12                                                // colours in the picker: the scene's own first, then BASE
+let BASE = [[8, 8, 20], [14, 14, 30], [30, 30, 58], [12, 44, 62], [17, 89, 114], [127, 212, 255], [240, 180, 41], [80, 200, 120],
+  [230, 80, 80], [138, 140, 170], [208, 212, 240], [238, 238, 255]]
+let ON = [20, 92, 60]
+let OFF = [40, 40, 64]
+let CHOSEN = [17, 89, 114]
+let PLAIN = [24, 24, 48]
+let TEXT = [208, 212, 240]
+
+/** the box's values, its own then its maps' as "map.name": [{ name, v }] */
+fn fields_of(b) {
+  var out = []
+  for k in b.order { out = push(out, { name: k, v: b.fields[k] }) }
+  for c in b.boxes {
+    if c.kind == "map" { for k in c.order { out = push(out, { name: c.name + "." + k, v: c.fields[k] }) } }
+  }
+  return out
+}
+
+/** the values a field may take, when the scene's rules name them; [] when they do not */
+fn choices(name) {
+  if name == "layout.dir" { return sc.DIRS }
+  if name == "layout.align" { return sc.ALIGNS }
+  if name == "from" { return sc.FROMS }
+  return []
+}
+
+fn is_byte(x) = type_of(x) == "num" and floor(x) == x and x >= 0 and x <= 255
+
+/** a colour as the scene writes one: [r, g, b] or [r, g, b, a], each a whole number 0..255 */
+fn is_color(v) {
+  if type_of(v) != "list" or not (len(v) == 3 or len(v) == 4) { return false }
+  for x in v { if not is_byte(x) { return false } }
+  return true
+}
+
+/** how a value is edited: choice, switch, stepper, color, or line (name = value) */
+fn kind_of(name, v) {
+  if len(choices(name)) > 0 { return "choice" }
+  let t = type_of(v)
+  if t == "bool" { return "switch" }
+  if t == "num" { return "stepper" }
+  if is_color(v) { return "color" }
+  return "line"
+}
+
+fn line(name, v) = name + " = " + box.show(v)
+
+fn clamp_byte(x) = max(0, min(255, x))
+
+/** every distinct colour the scene's boxes hold, in the order met (depth first) */
+fn colors_in(boxes) {
+  var out = []
+  for b in boxes {
+    for k in b.order {
+      let v = b.fields[k]
+      if is_color(v) and not (out contains v) { out = push(out, v) }
+    }
+    for c in colors_in(b.boxes) { if not (out contains c) { out = push(out, c) } }
+  }
+  return out
+}
+
+/** the picker's swatches: the scene's own colours first (so a design stays in its palette), then BASE, SWATCHES in all */
+fn palette(boxes) {
+  var out = []
+  for c in colors_in(boxes) { if len(out) < SWATCHES { out = push(out, slice_list(c, 0, 3)) } }
+  for c in BASE { if len(out) < SWATCHES and not (out contains c) { out = push(out, c) } }
+  return out
+}
+
+fn slice_list(xs, a, b) {
+  var out = []
+  for i in a..b { out = push(out, xs[i]) }
+  return out
+}
+
+/** a picked colour keeps the alpha the field had */
+fn with_alpha(old, rgb) {
+  if len(old) == 4 { return push(slice_list(rgb, 0, 3), old[3]) }
+  return slice_list(rgb, 0, 3)
+}
+
+/** what an editor's action writes, as the line the builder applies: { ok, line, why }.
+    w is the action's words: build-step i d · build-toggle i · build-choose i value · build-color i r g b · build-channel i ch d */
+fn line_for(b, w) {
+  if b == null { return { ok: false, line: "", why: "select an element first (click it)" } }
+  if len(w) < 2 { return { ok: false, line: "", why: "the editor's action names no field" } }
+  let fs = fields_of(b)
+  let i = num(w[1])
+  if i < 0 or i >= len(fs) { return { ok: false, line: "", why: "that field is gone (the element changed)" } }
+  let f = fs[i]
+  let k = kind_of(f.name, f.v)
+  let a = w[0]
+  if a == "build-step" and k == "stepper" and len(w) == 3 { return { ok: true, line: line(f.name, f.v + num(w[2])), why: "" } }
+  if a == "build-toggle" and k == "switch" { return { ok: true, line: line(f.name, not f.v), why: "" } }
+  if a == "build-choose" and k == "choice" and len(w) == 3 {
+    if not (choices(f.name) contains w[2]) { return { ok: false, line: "", why: f.name + ": one of " + join(choices(f.name), ", ") } }
+    return { ok: true, line: line(f.name, w[2]), why: "" }
+  }
+  if a == "build-color" and k == "color" and len(w) == 5 {
+    return { ok: true, line: line(f.name, with_alpha(f.v, [clamp_byte(num(w[2])), clamp_byte(num(w[3])), clamp_byte(num(w[4]))])), why: "" }
+  }
+  if a == "build-channel" and k == "color" and len(w) == 4 {
+    let ch = num(w[2])
+    if ch < 0 or ch > 2 { return { ok: false, line: "", why: "a colour's channels are 0 (red), 1 (green), 2 (blue)" } }
+    var c = clone(f.v)
+    c[ch] = clamp_byte(c[ch] + num(w[3]))
+    return { ok: true, line: line(f.name, c), why: "" }
+  }
+  return { ok: false, line: "", why: f.name + " is edited as " + k + "; " + a + " does not apply" }
+}
+
+// ── the editors, as EGX elements (the panel's prefix P is the builder's) ──
+
+fn fit(s, n) {
+  if len(s) <= n { return s }
+  return slice(s, 0, n - 2) + ".."
+}
+
+fn button(id, label, does, w, fill) = { id: id, type: "button", label: label, on: does, w: w, size: 1, radius: 4, fill: fill,
+  hover_fill: [36, 52, 84], color: TEXT, upper: false }
+
+/** the field's name: a click opens it as name = value on the edit line (every field keeps that way in) */
+fn label(id, text, i) {
+  var b = button(id, text, "build-edit " + str(i), 0, PLAIN)
+  b.w = null
+  b.grow = 1
+  return drop_nulls(b)
+}
+
+fn drop_nulls(m) {
+  var out = {}
+  for k in keys(m) { if m[k] != null { out[k] = m[k] } }
+  return out
+}
+
+fn row(id, kids) = { id: id, type: "group", h: 22, layout: { dir: "row", align: "stretch", gap: 3 }, children: kids }
+
+fn show_num(v) {
+  if floor(v) == v { return str(int(v)) }
+  return str(v)
+}
+
+/** one field's row, and under an open colour the picker's rows; pick is the open colour's index, or -1 */
+fn rows(P, i, f, pick, boxes) {
+  let id = P + "-f" + str(i)
+  let k = kind_of(f.name, f.v)
+  let does = " " + str(i)
+  if k == "stepper" {
+    var kids = [label(id + "-name", fit(f.name + " = " + show_num(f.v), 26), i)]
+    for d in STEPS {
+      var t = str(d)
+      if d > 0 { t = "+" + t }
+      kids = push(kids, button(id + "-s" + str(d + 100), t, "build-step" + does + " " + str(d), 30, PLAIN))
+    }
+    return [row(id, kids)]
+  }
+  if k == "switch" {
+    var t = "OFF"
+    var c = OFF
+    if f.v {
+      t = "ON"
+      c = ON
+    }
+    return [row(id, [label(id + "-name", fit(f.name, 34), i), button(id + "-sw", t, "build-toggle" + does, 56, c)])]
+  }
+  if k == "choice" {
+    var kids = [label(id + "-name", fit(f.name, 14), i)]
+    for c in choices(f.name) {
+      var fill = PLAIN
+      if c == f.v { fill = CHOSEN }
+      kids = push(kids, button(id + "-c-" + c, c, "build-choose" + does + " " + c, 8 * len(c) + 14, fill))
+    }
+    return [row(id, kids)]
+  }
+  if k == "color" {
+    var out = [row(id, [label(id + "-name", fit(f.name + " = " + box.show(f.v), 30), i),
+      button(id + "-swatch", "", "build-pick" + does, 44, slice_list(f.v, 0, 3))])]
+    if pick == i {
+      var sw = []
+      var n = 0
+      for c in palette(boxes) {
+        sw = push(sw, button(id + "-p" + str(n), "", "build-color" + does + " " + str(c[0]) + " " + str(c[1]) + " " + str(c[2]), 26, c))
+        n = n + 1
+      }
+      out = push(out, row(id + "-pal", sw))
+      var ch = []
+      let names = ["R", "G", "B"]
+      for j in 0..3 {
+        ch = push(ch, button(id + "-ch" + str(j) + "m", names[j] + "-", "build-channel" + does + " " + str(j) + " " + str(-CHANNEL), 40, PLAIN))
+        ch = push(ch, button(id + "-ch" + str(j) + "p", names[j] + "+", "build-channel" + does + " " + str(j) + " " + str(CHANNEL), 40, PLAIN))
+      }
+      out = push(out, row(id + "-rgb", ch))
+    }
+    return out
+  }
+  return [row(id, [label(id + "-name", fit(line(f.name, f.v), 52), i)])]
+}

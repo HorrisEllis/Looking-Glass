@@ -253,6 +253,12 @@ crates named above: `egx/host/builder.eg`, `apps/play.eg`. Each slice ends with 
   on/off switches; `name = value` stays for anything without an editor.
 - **11f, the tree and undo:** the scene's boxes as a tree to select and reorder; undo and redo of every change.
 Order, the coder's (his to change): 11b, 11e, 11c, 11d, 11f: dragging and friendly fields remove the most typing.
+- **11b, done** (L-056). **11e, done 2026-12-05** (L-060; his: "need to get the ui builder built"): `egx/host/editors.eg`. Each value
+  in the panel is edited by its kind: a switch for true/false; steppers (−10 −1 +1 +10) for numbers; a choice for `layout.dir`,
+  `layout.align` and a list's `from`, read from scene.eg's own lists; a swatch for a colour, whose picker holds the scene's own colours
+  first, then base ones, then R/G/B ±16. Everything else stays name = value, and a click on any field's name still opens it that way.
+  Each editor only writes the line "name = value", so it goes the one way every change goes (apply, the scene's rules, the file).
+  `tests/builder.eg` 33/33, run natively. Not yet tried by hand in the window.
 
 **Expanded again 2026-12-03, the end state** (his: "okay the ui builder needs to be a program for designing and building applications and
 uis in emerge"). The builder is not a mode of the player; it is a program of its own for making applications in Emerge, from design to a

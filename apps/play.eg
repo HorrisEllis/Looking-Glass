@@ -15,6 +15,8 @@
 //     is not a valid scene is never shown: the last good one stays and the status line says why)
 // Build: emerge.exe apps/play.eg --target windows -o build/egx-play.exe · Run: egx-play.exe [scene] (scenes/cos.eg, or ../scenes/cos.eg)
 //   egx-play.exe --shot frame.bmp [scene]: the first frame as a picture, no window.
+//   egx-play.exe <scene> --select <id> --do "build-step <i> <d>" (also build-toggle, build-choose, build-color, build-channel): 11e's editors
+//   from a command, saved and checked like a click (<i> is the field's place in the panel, from 0)
 // Memory: each event is one pass in its own region (regions per gate); the state below is what a pass hands on.
 use "../egx/core/render.eg" as rn
 use "../egx/core/scene.eg" as sc
@@ -36,7 +38,9 @@ fn sized(scene, w, h) {
 fn shown(st, w, h) {
   let s = sized(st.scene, w, h)
   if not st.build { return s }
-  return bd.wrap(s, st.boxes, st.sel, st.vals.status)
+  var pick = -1
+  if st.pick_sel == st.sel { pick = st.pick }                     // an open colour picker belongs to the element it was opened on
+  return bd.wrap(s, st.boxes, st.sel, st.vals.status, pick)
 }
 
 fn ctx_of(st) = { data: st.data, vals: st.vals, hover: st.hover, confirm: st.confirm, scroll: st.scroll }
@@ -204,7 +208,7 @@ fn drop_of(s) {
 fn build_act(st, w) {
   var s = clone(st)
   if w[0] == "build-edit" {
-    s.vals[bd.INPUT] = bd.line_at(s.boxes, s.sel, int(w[1]))
+    s.vals[bd.INPUT] = bd.line_at(s.boxes, s.sel, num(w[1]))
     return s
   }
   if w[0] == "build-deselect" {
@@ -216,11 +220,21 @@ fn build_act(st, w) {
     s.sel = bd.parent(s.boxes, s.sel)
     return s
   }
+  if w[0] == "build-pick" and len(w) == 2 {                      // 11e: a colour's picker opened, or closed by a second click
+    if s.pick_sel == s.sel and s.pick == num(w[1]) { s.pick = -1 } else {
+      s.pick = num(w[1])
+      s.pick_sel = s.sel
+    }
+    return s
+  }
   var r = { ok: false, boxes: s.boxes, why: "no such builder action: " + join(w, " ") }
   var said = ""
   var next_sel = s.sel
   if w[0] == "build-apply" {
     r = bd.apply(s.boxes, s.sel, str(get(s.vals, bd.INPUT, "")))
+    if r.ok { said = r.said }
+  } else if w[0] == "build-step" or w[0] == "build-toggle" or w[0] == "build-choose" or w[0] == "build-color" or w[0] == "build-channel" {
+    r = bd.edit(s.boxes, s.sel, w)                                 // 11e: an editor writes a line; the same path as a typed one from here
     if r.ok { said = r.said }
   } else if w[0] == "build-add" {
     r = bd.add(s.boxes, s.sel, w[1])
@@ -330,7 +344,7 @@ while i < len(a) {
   } else if a[i] == "--select" and i + 1 < len(a) {
     sel0 = a[i + 1]
     i = i + 2
-  } else if (a[i] == "--set" or a[i] == "--add" or a[i] == "--delete") and i + 1 < len(a) {
+  } else if (a[i] == "--set" or a[i] == "--add" or a[i] == "--delete" or a[i] == "--do") and i + 1 < len(a) {
     // the same edits as the panel's, from a command (a copilot's tool, a script): each saved and checked like a click
     ops = push(ops, [a[i], a[i + 1]])
     i = i + 2
@@ -359,7 +373,7 @@ if not pixel_font {
 // pointing at what the pass made after region_end freed it (2026-12-02: the chat window died on a typed key, "a map key must be a string")
 let gate = region_begin()
 var st = { scene: first.scene, text: first.text, data: {}, vals: { status: "" }, hover: "", confirm: "", scroll: {}, ticks: 0, pending: [],
-  build: building, boxes: first.boxes, sel: sel0, path: path, drag: null }
+  build: building, boxes: first.boxes, sel: sel0, path: path, drag: null, pick: -1, pick_sel: "" }
 st.vals[bd.INPUT] = ""
 st = read_all(st)
 if st.vals.status == "" { st.vals.status = "playing " + path }
@@ -370,6 +384,8 @@ for op in ops {
     st = build_act(st, ["build-apply"])
   } else if op[0] == "--add" {
     st = build_act(st, ["build-add", op[1]])
+  } else if op[0] == "--do" {
+    st = build_act(st, split(op[1], " "))                       // 11e: an editor's action from a command, e.g. --do "build-step 2 10"
   } else {
     st.sel = op[1]
     st = build_act(st, ["build-delete"])
