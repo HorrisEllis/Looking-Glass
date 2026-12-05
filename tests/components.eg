@@ -69,13 +69,45 @@ copy(["schema.eg"], T + "/none")
 let none = compose(T + "/none", T + "/none-out")
 check_eq("C-04 compose runs", none.code, 0)
 check("C-04 no names", has_text(none.text, "fn names() = []"))
-check("C-04 nothing draws", has_text(none.text, "fn draws() = false"))
+check("C-04 nothing draws", has_text(none.text, "if h == \"over\" \{ return [] \}"))
 check("C-04 every hook is still there", has_text(none.text, "fn over(items, view)") and has_text(none.text, "fn text(items, view)") and has_text(none.text, "fn target(items, view, n)"))
 
 // C-05: without the schema nothing is guessed
 if not path_exists(T + "/noschema") { make_dir(T + "/noschema") }
 write_file(T + "/noschema/nerve.eg", read_file(SRC + "/nerve.eg"))
 check_eq("C-05 no schema: refused", compose(T + "/noschema", T + "/noschema-out").code, 2)
+
+// C-07: the hooks are open (C5): a hook is a file; a component may carry its own; a broken one is skipped and said
+fn compose3(dir, out, hooks) {
+  let code = proc_wait(proc_start("build/compose", [dir, out, hooks]))
+  var text = ""
+  if path_exists(out + "/components.eg") { text = read_file(out + "/components.eg") }
+  return { code: code, text: text }
+}
+let H = T + "/hooks"
+if not path_exists(H) { make_dir(H) }
+for n in list_dir("egx/hooks") { write_file(H + "/" + n, read_file("egx/hooks/" + n)) }
+write_file(H + "/glow.eg", "box glow : hook id \"t.glow\" uuid \"00000000-0000-4000-8000-0000000000e2\" \{\n  args = [\"items\", \"view\"]\n  combine = \"list\"\n  order = \"up\"\n\}\n")
+write_file(H + "/broken.eg", "box draws : hook id \"t.draws\" uuid \"00000000-0000-4000-8000-0000000000e3\" \{\n  args = [\"view\"]\n  combine = \"sum\"\n  order = \"up\"\n\}\n")
+copy(["schema.eg", "nerve.eg", "interaction.eg"], T + "/open")
+write_file(T + "/open/keeper.eg", "box keeper : component id \"t.keeper\" uuid \"00000000-0000-4000-8000-0000000000e4\" \{\n  layer = 40\n  hooks = [\"input\", \"glow\", \"ping\"]\n  does = \"takes keys; carries its own hook\"\n  box ping : hook id \"t.ping\" uuid \"00000000-0000-4000-8000-0000000000e5\" \{\n    args = [\"view\"]\n    combine = \"first\"\n    order = \"down\"\n  \}\n  box impl : code id \"t.impl\" uuid \"00000000-0000-4000-8000-0000000000e7\" \{\n    fn input(event, view, conf) = null\n    fn glow(items, view, conf) = []\n    fn ping(view, conf) = 1\n  \}\n\}\n")
+let op = compose3(T + "/open", T + "/open-out", H)
+check_eq("C-07 compose runs", op.code, 0)
+check("C-07 a hook added as a file is written", has_text(op.text, "fn glow(items, view) \{"))
+check("C-07 a component answers the new hook", has_text(op.text, "c_keeper.glow(items, view, conf_c_keeper())"))
+check("C-07 a hook a component carries is written", has_text(op.text, "fn ping(view) \{"))
+check("C-07 a hook that breaks the rules is skipped (its name is the shell's)", not has_text(op.text, "hook draws"))
+check("C-07 input is a chain from the highest layer down: the keeper first", has_text(op.text, "if out != null \{ out = c_keeper.input(out, view, conf_c_keeper()) \}"))
+check("C-07 every hook named", has_text(op.text, "\"glow\"") and has_text(op.text, "\"ping\""))
+write_file(T + "/open/stray.eg", "box stray : component id \"t.stray\" uuid \"00000000-0000-4000-8000-0000000000e6\" \{\n  layer = 1\n  hooks = [\"nowhere\"]\n  does = \"answers a hook nobody declared\"\n  box impl : code id \"t.impl\" uuid \"00000000-0000-4000-8000-0000000000e7\" \{\n  \}\n\}\n")
+check("C-07 a component answering no known hook is skipped", not has_text(compose3(T + "/open", T + "/open-out2", H).text, "stray"))
+
+// C-08: the shell's own input and events, as composed into build/ (no component answers them yet): what comes in goes out; nothing added
+let v8 = { w: 800, h: 600, px: 10, py: 10, sel: "", build: false, overlay: false }
+let e8 = { what: "down", x: 10, y: 10, key: 0, from: "agent" }
+check_eq("C-08 an event no layer takes reaches the scene unchanged", parts.input(e8, v8), e8)
+check_eq("C-08 no layer adds virtual events", len(parts.events(v8)), 0)
+check("C-08 the shell names its hooks", parts.hooks() contains "input" and parts.hooks() contains "events")
 
 // C-06: the nerve, attention at the pointer (the real components, as composed into build/)
 let chat = sf.load("scenes/chat.eg")

@@ -1,0 +1,11 @@
+// egx/hooks/input.eg — a hook: a point where the shell and its components connect. Data: the composer (egx/shell/compose.eg) writes the
+// shell's input() from this file, calling every component that answers it. Add a hook by adding a file here (or a hook box inside a
+// component); delete one and nothing names it. James Brooks, 2026-12-05: "remember none of is this is close boxes. like we need hooks to
+// connect things. open ended."
+
+box input : hook id "egx.hook.input" uuid "49320335-5e91-49a9-acd2-bd9fbd84fed7" {
+  args = ["event", "view"]
+  combine = "chain"
+  order = "down"
+  about = "an input event { what, x, y, key, from } passed down from the highest layer: each layer gives it back (perhaps changed), or null when it took it; what is left reaches the scene. from is person or agent"
+}

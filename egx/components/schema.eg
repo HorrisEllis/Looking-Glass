@@ -6,9 +6,12 @@
 box component-schema : schema id "egx.component.schema" uuid "919f7dab-c5b9-484e-ba2c-7f33086c890e" {
   about = "a component declares layer (its depth: higher is drawn later, over lower), hooks (what it answers) and does (what it is for); its code is a code box; its other values are its settings, handed to every hook"
   required = ["layer", "hooks", "does"]
-  hook_values = ["over", "text", "target"]
-  hooks_about = "over(items, view, conf): items drawn over the scene, taking no clicks · text(items, view, conf): lines a model reads · target(items, view, conf, n): target n, or null"
+  hooks_about = "each hook a component answers is a hook file in egx/hooks (or a hook box it carries itself): the component's function takes the hook's args, then conf (its settings) last. The set is open: add a hook file, and any component can answer it"
+  hook_kind = "hook"
   view_about = "view: { w, h, px, py (the pointer; -1 when not known), sel (the selected element, or empty), build (true in the builder), overlay (true when asked to show what models see) }"
   code_kind = "code"
+  hook_required = ["args", "combine", "order"]
+  combine_values = ["list", "text", "first", "chain"]
+  order_values = ["up", "down"]
   file = "<component>.eg, one per component, in egx/components; the component box's name is the file's name"
 }

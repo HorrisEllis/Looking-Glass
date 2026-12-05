@@ -359,6 +359,13 @@ fn act(st, it) {
 }
 
 /** what the components are handed: the frame's size, the pointer, the selection, the mode, and whether to show what models see */
+/** a virtual event as a person's is: { what, x, y, key, from }, what it lacks filled in (the pointer stays where it was, no key, from agent) */
+fn ev_of(e, px, py) {
+  var o = { what: "", x: px, y: py, key: 0, from: "agent" }
+  for k in keys(e) { o[k] = e[k] }
+  return o
+}
+
 fn view_of(st, w, h) = { w: w, h: h, px: st.px, py: st.py, sel: st.sel, build: st.build, overlay: st.overlay }
 
 /** IF1: target n of the frame acted on as a click would act on it (his, 2026-12-05: "i want a 3b model being able to navigate the ui");
@@ -515,8 +522,17 @@ if shot != "" {
 surface.open(win_w, st.scene.size.h)
 var open = true
 while open {
-  let what = surface.next()
+  let got = surface.next()
   var redraw = false
+  // C5 (his, 2026-12-05: "like we need hooks to connect things. open ended." · "those layers are also for agents to connect with. like virtual
+  // inputs"): the person's event, then on a tick the virtual events the layers add (an agent's pointer and keys), each passed down the layers'
+  // input hook first; what a layer takes stops there, what is left reaches the scene as a person's would.
+  var queue = [{ what: got, x: surface_x(), y: surface_y(), key: surface_key(), from: "person" }]
+  if got == "tick" { for e in parts.events(view_of(st, surface.width(), surface.height())) { queue = push(queue, ev_of(e, st.px, st.py)) } }
+  for e0 in queue {
+  let ev = parts.input(e0, view_of(st, surface.width(), surface.height()))
+  if ev != null and open {
+  let what = ev.what
   if what == "close" {
     open = false
   } else if what == "tick" {
@@ -578,20 +594,20 @@ while open {
       }
     }
   } else if what == "move" and st.build and st.drag != null {
-    st.px = surface_x()
-    st.py = surface_y()
-    st.drag.dx = surface_x() - st.drag.x0
-    st.drag.dy = surface_y() - st.drag.y0
+    st.px = ev.x
+    st.py = ev.y
+    st.drag.dx = ev.x - st.drag.x0
+    st.drag.dy = ev.y - st.drag.y0
     redraw = true
   } else if what == "up" and st.build and st.drag != null {
     if abs(st.drag.dx) + abs(st.drag.dy) >= 4 { st = build_act(st, ["build-drop"]) }
     st.drag = null
     redraw = true
   } else if what == "move" {
-    st.px = surface_x()
-    st.py = surface_y()
+    st.px = ev.x
+    st.py = ev.y
     if parts.draws() { redraw = true }                             // a component's layer follows the pointer (the nerve's attention)
-    let it = hit(items_now(st, surface.width(), surface.height()), surface_x(), surface_y(), fn(x) = has(x, "on"))
+    let it = hit(items_now(st, surface.width(), surface.height()), ev.x, ev.y, fn(x) = has(x, "on"))
     var id = ""
     if it != null { id = it.id }
     if id != st.hover {
@@ -601,9 +617,9 @@ while open {
   } else if what == "down" and st.build {
     // build mode: a click in the panel is the builder's; a click in the scene selects the element under it (its actions do not run)
     let items = items_now(st, surface.width(), surface.height())
-    let it = hit(items, surface_x(), surface_y(), fn(x) = true)
+    let it = hit(items, ev.x, ev.y, fn(x) = true)
     if it != null and bd.starts(it.id, bd.P) {
-      let b = hit(items, surface_x(), surface_y(), fn(x) = has(x, "on") and bd.starts(x.id, bd.P) and not has(x, "input"))
+      let b = hit(items, ev.x, ev.y, fn(x) = has(x, "on") and bd.starts(x.id, bd.P) and not has(x, "input"))
       if b != null { st = act(st, b) }
     } else if it != null {
       let o = bd.owner(st.boxes, it.id)
@@ -615,13 +631,13 @@ while open {
       let rc = rect_of(items, o)
       if o != "" and rc != null {
         var mode = "move"
-        if surface_x() >= rc.x + rc.w - 12 and surface_y() >= rc.y + rc.h - 12 { mode = "size" }   // the bottom-right corner resizes
-        st.drag = { id: o, x0: surface_x(), y0: surface_y(), dx: 0, dy: 0, mode: mode, rect: rc }
+        if ev.x >= rc.x + rc.w - 12 and ev.y >= rc.y + rc.h - 12 { mode = "size" }   // the bottom-right corner resizes
+        st.drag = { id: o, x0: ev.x, y0: ev.y, dx: 0, dy: 0, mode: mode, rect: rc }
       }
     }
     redraw = true
   } else if what == "down" {
-    let it = hit(items_now(st, surface.width(), surface.height()), surface_x(), surface_y(), fn(x) = has(x, "on"))
+    let it = hit(items_now(st, surface.width(), surface.height()), ev.x, ev.y, fn(x) = has(x, "on"))
     if it != null and it.on == "close" {
       open = false
     } else if it != null {
@@ -638,7 +654,7 @@ while open {
       if input == null and has(x, "input") and (not st.build or x.input == bd.INPUT) { input = x }   // build mode: keys go to the edit line
     }
     if input != null {
-      let k = surface_key()
+      let k = ev.key
       var v = ""
       if has(st.vals, input.input) { v = str(st.vals[input.input]) }
       if k == 13 {
@@ -651,9 +667,9 @@ while open {
       redraw = true
     }
   } else if what == "wheel" {
-    let it = hit(items_now(st, surface.width(), surface.height()), surface_x(), surface_y(), fn(x) = has(x, "list"))
+    let it = hit(items_now(st, surface.width(), surface.height()), ev.x, ev.y, fn(x) = has(x, "list"))
     if it != null {
-      let to = min(it.scroll_max, max(0, it.scroll_now + surface_key() * 3 * it.scroll_dir))
+      let to = min(it.scroll_max, max(0, it.scroll_now + ev.key * 3 * it.scroll_dir))
       if to != it.scroll_now {
         st.scroll[it.id] = to
         redraw = true
@@ -661,6 +677,8 @@ while open {
     }
   } else {
     redraw = true
+  }
+  }
   }
   if open and redraw { draw(st) }
   st = region_end(gate, st)

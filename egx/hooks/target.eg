@@ -1,0 +1,11 @@
+// egx/hooks/target.eg — a hook: a point where the shell and its components connect. Data: the composer (egx/shell/compose.eg) writes the
+// shell's target() from this file, calling every component that answers it. Add a hook by adding a file here (or a hook box inside a
+// component); delete one and nothing names it. James Brooks, 2026-12-05: "remember none of is this is close boxes. like we need hooks to
+// connect things. open ended."
+
+box target : hook id "egx.hook.target" uuid "3c3e176f-31fc-4c10-9458-dc29d3993b02" {
+  args = ["items", "view", "n"]
+  combine = "first"
+  order = "down"
+  about = "target n, from the highest layer that answers it, or null"
+}

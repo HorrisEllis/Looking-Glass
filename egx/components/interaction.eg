@@ -87,7 +87,7 @@ box interaction : component id "egx.component.interaction" uuid "5e30463b-2118-4
     }
 
     /** hook target: target n, or null */
-    fn target(items, view, conf, n) {
+    fn target(items, view, n, conf) {
       for t in targets(items, view.w, view.h) { if t.n == n { return t } }
       return null
     }

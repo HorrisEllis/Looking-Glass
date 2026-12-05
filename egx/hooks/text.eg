@@ -1,0 +1,11 @@
+// egx/hooks/text.eg — a hook: a point where the shell and its components connect. Data: the composer (egx/shell/compose.eg) writes the
+// shell's text() from this file, calling every component that answers it. Add a hook by adding a file here (or a hook box inside a
+// component); delete one and nothing names it. James Brooks, 2026-12-05: "remember none of is this is close boxes. like we need hooks to
+// connect things. open ended."
+
+box text : hook id "egx.hook.text" uuid "dc994592-0bc6-43ca-a640-8bea45a91922" {
+  args = ["items", "view"]
+  combine = "text"
+  order = "up"
+  about = "the lines a model reads, one block per layer, empty blocks left out"
+}

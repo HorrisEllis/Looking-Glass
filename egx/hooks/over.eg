@@ -1,0 +1,11 @@
+// egx/hooks/over.eg — a hook: a point where the shell and its components connect. Data: the composer (egx/shell/compose.eg) writes the
+// shell's over() from this file, calling every component that answers it. Add a hook by adding a file here (or a hook box inside a
+// component); delete one and nothing names it. James Brooks, 2026-12-05: "remember none of is this is close boxes. like we need hooks to
+// connect things. open ended."
+
+box over : hook id "egx.hook.over" uuid "a848d30b-74a6-4574-a58e-740c9e0bd575" {
+  args = ["items", "view"]
+  combine = "list"
+  order = "up"
+  about = "items drawn over the scene by each layer, lowest layer first (drawn first, under the higher ones); a layer that draws takes no clicks"
+}
